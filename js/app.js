@@ -37,14 +37,25 @@ async function loadEventDetail() {
     if (!snap.exists() || snap.data().status !== 'published') throw new Error('This event is unavailable.');
     const e = snap.data();
     document.title = `${e.title} — ticketR`;
-    root.innerHTML = `<div class="detail-cover" style="${e.posterUrl ? `background-image:url('${escapeHtml(e.posterUrl)}')` : ''}"></div><div class="detail-layout"><div><p class="eyebrow">${escapeHtml(e.category || 'EVENT')} · ${escapeHtml(e.city || 'NIGERIA')}</p><h1>${escapeHtml(e.title)}</h1><p class="detail-description">${escapeHtml(e.description || 'More event information coming soon.')}</p><div class="detail-facts"><div><span>DATE</span><strong>${dateLabel(e.date)}${e.time ? ` · ${escapeHtml(e.time)}` : ''}</strong></div><div><span>VENUE</span><strong>${escapeHtml(e.venue || 'To be announced')}, ${escapeHtml(e.city || '')}</strong></div><div><span>ORGANIZED BY</span><strong>${escapeHtml(e.organizerName || 'Event organizer')}</strong></div></div></div><aside class="ticket-box"><p class="eyebrow">GET YOUR TICKET</p><h2>Choose a ticket</h2><div class="ticket-options">${(e.ticketTypes || []).map(t => `<label class="ticket-option"><input type="radio" name="ticket-type" value="${escapeHtml(t.id)}" ${Number(t.price) === Math.min(...(e.ticketTypes || []).map(x => Number(x.price))) ? 'checked' : ''}><span><strong>${escapeHtml(t.name)}</strong><small>${Number(t.price) === 0 ? 'Free' : money(t.price)} · ${Math.max(0, Number(t.quantity || 0) - Number(e.ticketsSold || 0))} remaining overall</small></span></label>`).join('')}</div><button class="button button-wide" id="get-ticket">Continue</button><p class="muted tiny">Free ticket reservations are available now. Paid checkout will be enabled after payment integration.</p></aside></div>`;
+    root.innerHTML = `<div class="detail-cover" style="${e.posterUrl ? `background-image:url('${escapeHtml(e.posterUrl)}')` : ''}"></div><div class="detail-layout"><div><p class="eyebrow">${escapeHtml(e.category || 'EVENT')} · ${escapeHtml(e.city || 'NIGERIA')}</p><h1>${escapeHtml(e.title)}</h1><p class="detail-description">${escapeHtml(e.description || 'More event information coming soon.')}</p><div class="detail-facts"><div><span>DATE</span><strong>${dateLabel(e.date)}${e.time ? ` · ${escapeHtml(e.time)}` : ''}</strong></div><div><span>VENUE</span><strong>${escapeHtml(e.venue || 'To be announced')}, ${escapeHtml(e.city || '')}</strong></div><div><span>ORGANIZED BY</span><strong>${escapeHtml(e.organizerName || 'Event organizer')}</strong></div></div></div><aside class="ticket-box"><p class="eyebrow">GET YOUR TICKET</p><h2>Choose a ticket</h2><div class="ticket-options">${(e.ticketTypes || []).map(t => `<label class="ticket-option"><input type="radio" name="ticket-type" value="${escapeHtml(t.id)}" ${Number(t.price) === Math.min(...(e.ticketTypes || []).map(x => Number(x.price))) ? 'checked' : ''}><span><strong>${escapeHtml(t.name)}</strong><small>${Number(t.price) === 0 ? 'Free' : money(t.price)} · ${Math.max(0, Number(t.quantity || 0) - Number(e.ticketsSold || 0))} remaining overall</small></span></label>`).join('')}</div><button class="button button-wide" id="get-ticket">Continue</button><p class="muted tiny">Free tickets are reserved instantly. Paid tickets continue to secure checkout.</p></aside></div>`;
     $('#get-ticket')?.addEventListener('click', async () => {
       const tierId = $('input[name="ticket-type"]:checked')?.value;
       if (!tierId) return toast('Choose a ticket type.', 'error');
       if (!auth.currentUser) { sessionStorage.setItem('ticketR_return', location.href); location.href = 'login.html'; return; }
       const tier = (e.ticketTypes || []).find(t => t.id === tierId);
-      if (Number(tier?.price) !== 0) return toast('Paid checkout is not connected yet. Free tickets work now.', 'error');
-      const btn = $('#get-ticket'); btn.disabled = true; btn.textContent = 'Reserving…';
+      const btn = $('#get-ticket'); btn.disabled = true;
+      if (Number(tier?.price) > 0) {
+        btn.textContent = 'Opening checkout…';
+        try {
+          const token = await auth.currentUser.getIdToken();
+          const response = await fetch('/api/payments/initialize', { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` }, body: JSON.stringify({ eventId: id, ticketTypeId: tierId }) });
+          const result = await response.json();
+          if (!response.ok) throw new Error(result.error || 'Could not start checkout.');
+          location.href = result.authorizationUrl;
+        } catch (err) { toast(err.message, 'error'); btn.disabled = false; btn.textContent = 'Continue'; }
+        return;
+      }
+      btn.textContent = 'Reserving…';
       try { const ticketId = await registerFreeTicket(id, tierId); location.href = `ticket.html?id=${ticketId}`; }
       catch (err) { toast(err.message, 'error'); btn.disabled = false; btn.textContent = 'Continue'; }
     });

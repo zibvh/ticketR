@@ -43,12 +43,12 @@ You can also use Firebase Hosting's GitHub integration, but do not commit privat
 
 ## Current limitations — read before launch
 
-- **Paid ticket checkout is not implemented.** Paid ticket types can be listed, but purchase attempts are blocked. Do not advertise paid checkout as operational yet.
+- Paid checkout is wired through the Node.js/Express server and Paystack. It is not live until the Render environment variables are configured and a complete test transaction is verified.
 - Free-ticket registration currently permits one valid ticket per account per event and enforces the event's overall capacity. Ticket-type quantities are currently descriptive; separate per-tier inventory enforcement should be added before relying on tier-specific caps.
 - The organizer activation step is self-service for this prototype. Before a public launch, add organizer verification/approval and stronger abuse controls.
 - The camera scanner uses a third-party browser QR library. Camera access requires HTTPS or localhost and user permission.
 - The terms page is a pre-launch placeholder, not legal advice or a final agreement.
-- Before public launch, add server-side payment verification (e.g. a Firebase Cloud Function for Paystack/Flutterwave webhooks), refunds, payout handling, rate limits, audit logs, email delivery, and proper organizer verification.
+- Before public launch, add Paystack webhooks/reconciliation, refunds, payout handling, rate limits, audit logs, email delivery, support workflows, and proper organizer verification. Add webhook reconciliation for cases where a buyer closes the browser before returning.
 
 ## Data model
 
@@ -60,3 +60,27 @@ You can also use Firebase Hosting's GitHub integration, but do not commit privat
 ## Notes
 
 No separate Express server is required for the included MVP. Firebase Authentication, Firestore and Storage are accessed directly from the browser under the deployed security rules. Payments require trusted server-side code and are intentionally left disconnected rather than simulated.
+
+
+## Render deployment (Node.js Web Service)
+
+Create a **Web Service** on Render (not a Static Site). Runtime: Node. Build command: `npm install`. Start command: `npm start`. Root directory: the folder containing `package.json` (leave blank if this repository root is `ticketR/`). The service serves the existing frontend and exposes `/health`. Free instances may sleep when idle.
+
+## Render environment variables
+
+Add these in Render → service → Environment:
+- `NODE_ENV` = `production`
+- `APP_URL` = exact Render URL, e.g. `https://ticketr.onrender.com`
+- `PAYSTACK_PUBLIC_KEY` = Paystack public key (`pk_test_...` while testing)
+- `PAYSTACK_SECRET_KEY` = Paystack secret key (`sk_test_...` while testing)
+- `FIREBASE_SERVICE_ACCOUNT` = complete Firebase service-account JSON on one line
+
+Create the service account in Firebase Console → Project settings → Service accounts → Generate new private key. Put the JSON only in Render environment variables; never put it in frontend files or GitHub. This uses Firebase Admin SDK on the Render server and does not require Firebase Cloud Functions or the Blaze plan. Protect the private key.
+
+The current checkout initializes transactions server-side using the Paystack secret key, so the public key is retained as a Render variable for future Paystack.js use but is not required by the redirect checkout flow.
+
+## Payment flow
+
+The signed-in attendee selects a paid ticket; the browser sends a Firebase ID token and event/tier IDs to `/api/payments/initialize`. The server reads the authoritative price from Firestore and initializes Paystack. Paystack returns to `html/payment-success.html`, which asks the server to verify the transaction. Only after successful verification and amount/metadata checks does the server create the paid ticket and update sales counters. Free ticket reservations keep using the existing Firestore transaction flow. Paid ticket idempotency is stored in `paymentReferences` (client access is denied by default under the current rules).
+
+**Testing:** Use matching Paystack test public/secret keys, complete a test transaction, confirm redirect to a ticket page, and confirm only one ticket is created. Add Paystack webhook reconciliation before public launch.
