@@ -59,28 +59,44 @@ You can also use Firebase Hosting's GitHub integration, but do not commit privat
 
 ## Notes
 
-No separate Express server is required for the included MVP. Firebase Authentication, Firestore and Storage are accessed directly from the browser under the deployed security rules. Payments require trusted server-side code and are intentionally left disconnected rather than simulated.
+Firebase Authentication, Firestore and Storage are accessed directly from the browser under the deployed security rules. Paid payments use the separate Render Express API described above; Firebase Hosting serves only the frontend.
 
 
-## Render deployment (Node.js Web Service)
+## Deployment architecture: Firebase Hosting + Render API
 
-Create a **Web Service** on Render (not a Static Site). Runtime: Node. Build command: `npm install`. Start command: `npm start`. Root directory: the folder containing `package.json` (leave blank if this repository root is `ticketR/`). The service serves the existing frontend and exposes `/health`. Free instances may sleep when idle.
+The frontend is deployed to Firebase Hosting. Render runs only the Node.js payment API; it does not host or serve the website. This avoids Firebase Cloud Functions and does not require upgrading Firebase to Blaze.
 
-## Render environment variables
+### 1. Deploy the website to Firebase Hosting
 
-Add these in Render → service → Environment:
+1. Install the Firebase CLI: `npm install -g firebase-tools`.
+2. From this project folder, run `firebase login`.
+3. Confirm `.firebaserc` points to your Firebase project (`zibahuploads` in the supplied configuration).
+4. Set the Render API URL in `js/api-config.js` after creating the Render service. Example: `https://ticketr-api.onrender.com`.
+5. Deploy the website: `firebase deploy --only hosting`.
+6. The default hosting URLs are `https://zibahuploads.web.app` and `https://zibahuploads.firebaseapp.com` unless you configure a custom domain.
+
+### 2. Deploy the payment API to Render
+
+Create a **Web Service** connected to this repository. Runtime: Node. Build command: `npm install`. Start command: `npm start`. Set the Root Directory to the folder containing `package.json` (the `ticketR` project folder if the repository has a parent folder). Render runs only `server.js`; the website remains on Firebase Hosting.
+
+Add these environment variables in Render → Environment:
+
 - `NODE_ENV` = `production`
-- `APP_URL` = exact Render URL, e.g. `https://ticketr.onrender.com`
-- `PAYSTACK_PUBLIC_KEY` = Paystack public key (`pk_test_...` while testing)
-- `PAYSTACK_SECRET_KEY` = Paystack secret key (`sk_test_...` while testing)
-- `FIREBASE_SERVICE_ACCOUNT` = complete Firebase service-account JSON on one line
+- `FRONTEND_URL` = your primary Firebase Hosting URL, e.g. `https://zibahuploads.web.app`
+- `ALLOWED_ORIGINS` = comma-separated allowed frontend origins, e.g. `https://zibahuploads.web.app,https://zibahuploads.firebaseapp.com` (include your custom domain too, if configured)
+- `PAYSTACK_SECRET_KEY` = Paystack secret test key (`sk_test_...`) while testing
+- `FIREBASE_SERVICE_ACCOUNT` = the complete Firebase service-account JSON on one line
 
-Create the service account in Firebase Console → Project settings → Service accounts → Generate new private key. Put the JSON only in Render environment variables; never put it in frontend files or GitHub. This uses Firebase Admin SDK on the Render server and does not require Firebase Cloud Functions or the Blaze plan. Protect the private key.
+Create the service account in Firebase Console → Project settings → Service accounts → Generate new private key. Put the JSON only in Render environment variables; never put it in frontend files or GitHub. This uses Firebase Admin SDK on Render and does not require Firebase Cloud Functions or the Blaze plan.
 
-The current checkout initializes transactions server-side using the Paystack secret key, so the public key is retained as a Render variable for future Paystack.js use but is not required by the redirect checkout flow.
+### 3. Connect the frontend to Render
 
-## Payment flow
+Edit `js/api-config.js` and replace the placeholder with the exact Render backend URL, without a trailing slash. Redeploy Firebase Hosting after changing it. The URL is public; it contains no secret.
 
-The signed-in attendee selects a paid ticket; the browser sends a Firebase ID token and event/tier IDs to `/api/payments/initialize`. The server reads the authoritative price from Firestore and initializes Paystack. Paystack returns to `html/payment-success.html`, which asks the server to verify the transaction. Only after successful verification and amount/metadata checks does the server create the paid ticket and update sales counters. Free ticket reservations keep using the existing Firestore transaction flow. Paid ticket idempotency is stored in `paymentReferences` (client access is denied by default under the current rules).
+The backend exposes `/health` for uptime checks. It verifies Firebase ID tokens, initializes Paystack transactions using the secret key, and verifies payment amounts and metadata before creating tickets in Firestore. Paystack redirects the buyer back to the Firebase-hosted `html/payment-success.html` page.
 
-**Testing:** Use matching Paystack test public/secret keys, complete a test transaction, confirm redirect to a ticket page, and confirm only one ticket is created. Add Paystack webhook reconciliation before public launch.
+### 4. Test before launch
+
+Use matching Paystack test keys. Complete a test transaction and confirm the browser returns to the Firebase-hosted site, the API verifies it, and exactly one paid ticket appears in Firestore. The current flow verifies on the return page; add Paystack webhook reconciliation before public launch so payments can be recovered if a buyer closes the browser before returning. Also add refund handling, payout handling, rate limits, audit logs, email delivery, support workflows, and organizer verification before a public launch.
+
+The free-ticket flow remains on the existing Firebase client SDK and Firestore rules. Paid ticket creation is server-only through Render.

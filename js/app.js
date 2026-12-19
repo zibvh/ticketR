@@ -1,3 +1,4 @@
+import { API_BASE_URL } from './api-config.js';
 import { auth, db, configured, onAuthStateChanged, signOut, collection, doc, getDoc, getDocs, query, where, orderBy, limit, updateDoc, deleteDoc, ensureProfile, getCurrentProfile, createEventRecord, registerFreeTicket, ref, uploadBytes, getDownloadURL, storage } from './firebase.js';
 
 const $ = (s, root = document) => root.querySelector(s);
@@ -48,7 +49,7 @@ async function loadEventDetail() {
         btn.textContent = 'Opening checkout…';
         try {
           const token = await auth.currentUser.getIdToken();
-          const response = await fetch('/api/payments/initialize', { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` }, body: JSON.stringify({ eventId: id, ticketTypeId: tierId }) });
+          const response = await fetch(`${API_BASE_URL}/api/payments/initialize`, { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` }, body: JSON.stringify({ eventId: id, ticketTypeId: tierId }) });
           const result = await response.json();
           if (!response.ok) throw new Error(result.error || 'Could not start checkout.');
           location.href = result.authorizationUrl;

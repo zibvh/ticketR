@@ -1,7 +1,19 @@
 {
   "hosting": {
     "public": ".",
-    "ignore": ["firebase.json", "**/.*", "**/node_modules/**", "README.md"],
+    "ignore": [
+      "firebase.json",
+      "firestore.rules",
+      "firestore.indexes.json",
+      "storage.rules",
+      "**/.*",
+      "**/node_modules/**",
+      "README.md",
+      "server.js",
+      "package.json",
+      "package-lock.json",
+      ".env*"
+    ],
     "cleanUrls": true
   },
   "firestore": { "rules": "firestore.rules", "indexes": "firestore.indexes.json" },
