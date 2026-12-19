@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="theme-color" content="#111110"><title>Set up your account — ticketR</title>
+  <link rel="stylesheet" href="../css/app.css">
+</head>
+<body>
+  <header class="app-header shell"><a class="logo" href="../index.html">ticket<span>R</span></a><nav class="app-nav"><a href="events.html">Events</a></nav></header>
+  <main class="shell page">
+    <div class="auth-wrap onboarding-wrap">
+      <p class="eyebrow">ONE LAST THING</p><h1>Make it yours.</h1><p class="lead">Tell us how you plan to use ticketR. You can explore events and manage tickets with either account type.</p>
+      <div id="firebase-notice" class="notice hidden">Firebase isn't configured. Add your web app configuration in <code>js/firebase.js</code>.</div>
+      <form id="onboarding-form" class="auth-form">
+        <label>Your name<input class="field" id="onboarding-name" autocomplete="name" required maxlength="80" placeholder="Your full name"></label>
+        <fieldset class="role-choices">
+          <legend>How will you use ticketR?</legend>
+          <label class="role-choice"><input type="radio" name="account-role" value="organizer" required><span><strong>I'm organising events</strong><small>Create events, set ticket prices and manage attendees.</small></span></label>
+          <label class="role-choice"><input type="radio" name="account-role" value="attendee"><span><strong>I'm attending events</strong><small>Discover events and keep all my tickets in one place.</small></span></label>
+        </fieldset>
+        <button class="button" type="submit">Complete setup ↗</button>
+      </form>
+    </div>
+  </main>
+  <script type="module" src="../js/app.js"></script>
+</body>
+</html>

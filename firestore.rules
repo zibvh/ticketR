@@ -1,0 +1,60 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function signedIn() { return request.auth != null; }
+    function isSelf(uid) { return signedIn() && request.auth.uid == uid; }
+    function profile() { return get(/databases/$(database)/documents/users/$(request.auth.uid)).data; }
+    function isOrganizer() { return signedIn() && profile().role in ['organizer', 'admin']; }
+
+    match /users/{uid} {
+      allow read: if isSelf(uid) || isOrganizer();
+      allow create: if isSelf(uid)
+        && request.resource.data.uid == uid
+        && request.resource.data.role == 'attendee';
+      // Users may activate organizer access for themselves, but cannot grant admin.
+      allow update: if isSelf(uid)
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['name', 'role'])
+        && (request.resource.data.role == resource.data.role
+          || (resource.data.role == 'attendee' && request.resource.data.role == 'organizer'));
+      allow delete: if false;
+    }
+
+    match /events/{eventId} {
+      allow read: if resource.data.status == 'published' || (signedIn() && resource.data.organizerUid == request.auth.uid) || (signedIn() && profile().role == 'admin');
+      allow create: if isOrganizer()
+        && request.resource.data.organizerUid == request.auth.uid
+        && request.resource.data.status == 'published'
+        && request.resource.data.ticketsSold == 0
+        && request.resource.data.capacity > 0;
+      allow update: if (isOrganizer() && resource.data.organizerUid == request.auth.uid
+          && request.resource.data.organizerUid == resource.data.organizerUid
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['title','category','date','time','venue','city','description','posterUrl','capacity','ticketTypes','status','updatedAt']))
+        || (signedIn()
+          && resource.data.status == 'published'
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['ticketsSold','lastTicketId','updatedAt'])
+          && request.resource.data.ticketsSold == resource.data.ticketsSold + 1
+          && request.resource.data.lastTicketId is string
+          && getAfter(/databases/$(database)/documents/tickets/$(request.resource.data.lastTicketId)).data.eventId == eventId
+          && getAfter(/databases/$(database)/documents/tickets/$(request.resource.data.lastTicketId)).data.ownerUid == request.auth.uid
+          && getAfter(/databases/$(database)/documents/tickets/$(request.resource.data.lastTicketId)).data.price == 0);
+      allow delete: if isOrganizer() && resource.data.organizerUid == request.auth.uid;
+    }
+
+    match /tickets/{ticketId} {
+      allow read: if signedIn() && (resource.data.ownerUid == request.auth.uid || get(/databases/$(database)/documents/events/$(resource.data.eventId)).data.organizerUid == request.auth.uid || profile().role == 'admin');
+      allow create: if signedIn()
+        && request.resource.data.ownerUid == request.auth.uid
+        && request.resource.data.price == 0
+        && request.resource.data.status == 'valid'
+        && request.resource.data.checkedIn == false
+        && getAfter(/databases/$(database)/documents/events/$(request.resource.data.eventId)).data.lastTicketId == ticketId
+        && getAfter(/databases/$(database)/documents/events/$(request.resource.data.eventId)).data.ticketsSold == get(/databases/$(database)/documents/events/$(request.resource.data.eventId)).data.ticketsSold + 1;
+      allow update: if signedIn()
+        && resource.data.checkedIn == false
+        && request.resource.data.checkedIn == true
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['checkedIn','checkedInAt'])
+        && get(/databases/$(database)/documents/events/$(resource.data.eventId)).data.organizerUid == request.auth.uid;
+      allow delete: if false;
+    }
+  }
+}
