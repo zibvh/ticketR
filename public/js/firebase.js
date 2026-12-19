@@ -1,17 +1,17 @@
 // Firebase client configuration. Replace the placeholder values with your Firebase web app config.
-import { initializeApp } from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-app.js';
-import { getAuth, onAuthStateChanged, createUserWithEmailAndPassword, signInWithEmailAndPassword, signOut, updateProfile, GoogleAuthProvider, signInWithPopup } from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-auth.js';
-import { getFirestore, collection, doc, getDoc, getDocs, addDoc, setDoc, updateDoc, deleteDoc, query, where, orderBy, limit, serverTimestamp, runTransaction } from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-firestore.js';
-import { getStorage, ref, uploadBytes, getDownloadURL } from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-storage.js';
+import { initializeApp } from 'https://www.gstatic.com/firebasejs/13.5.1/firebase-app.js';
+import { getAuth, onAuthStateChanged, createUserWithEmailAndPassword, signInWithEmailAndPassword, signOut, updateProfile, GoogleAuthProvider, signInWithPopup } from 'https://www.gstatic.com/firebasejs/13.5.1/firebase-auth.js';
+import { getFirestore, collection, doc, getDoc, getDocs, addDoc, setDoc, updateDoc, deleteDoc, query, where, orderBy, limit, serverTimestamp, runTransaction } from 'https://www.gstatic.com/firebasejs/13.5.1/firebase-firestore.js';
+import { getStorage, ref, uploadBytes, getDownloadURL } from 'https://www.gstatic.com/firebasejs/13.5.1/firebase-storage.js';
 
 const firebaseConfig = {
-  apiKey: 'AIzaSyCb-c2sTL2zQQ6aRQIycNgPRAP30VuAYU',
-  authDomain: 'zibahuploads.firebaseapp.com',
-  projectId: 'zibahuploads',
-  storageBucket: 'zibahuploads.firebasestorage.app',
-  messagingSenderId: '855280753600',
-  appId: '1:855280753600:web:a8d2445e94f0d225ca0625',
-  measurementId: 'G-3FNCFCR3PK'
+  apiKey: 'AIzaSyCHiK1jUGZ54j_gdIZkzhXwd87oUX7DGlk',
+  authDomain: 'ticketr-7bb46.firebaseapp.com',
+  projectId: 'ticketr-7bb46',
+  storageBucket: 'ticketr-7bb46.firebasestorage.app',
+  messagingSenderId: '704172066849',
+  appId: '1:704172066849:web:7941956c5cde252d4cbb60',
+  measurementId: 'G-FS9DLD5ZER'
 };
 
 export const configured = !Object.values(firebaseConfig).some(v => String(v).startsWith('YOUR_'));
