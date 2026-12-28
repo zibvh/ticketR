@@ -157,9 +157,50 @@ async function loadDashboard() {
     const organizer = profile.role === 'organizer' || profile.role === 'admin';
     const q = organizer ? query(collection(db,'events'),where('organizerUid','==',user.uid),orderBy('createdAt','desc')) : query(collection(db,'tickets'),where('ownerUid','==',user.uid),orderBy('createdAt','desc'));
     const snap=await getDocs(q),records=snap.docs.map(d=>({id:d.id,...d.data()}));
-    root.innerHTML = `<div class="account-layout"><aside class="account-sidebar"><p class="eyebrow">MY ACCOUNT</p><a class="account-link active" href="dashboard.html">${organizer?'Overview':'My tickets'}</a>${organizer?'<a class="account-link" href="sell.html">Create event</a><a class="account-link" href="scan.html">Check-in desk</a>':''}<a class="account-link" href="profile.html">Profile settings</a><a class="account-link" href="events.html">Browse events</a></aside><section class="account-main"><div class="dashboard-heading"><div><p class="eyebrow">${organizer?'ORGANIZER WORKSPACE':'YOUR TICKETS'}</p><h1>${organizer?'Dashboard':'My tickets'}</h1><p class="muted">Welcome back, ${escapeHtml(profile.name||user.email)}.</p><p class="account-session-line">Signed in as <strong>${escapeHtml(user.email||'')}</strong> · ${organizer?'Organizer account':'Attendee account'}</p></div>${organizer?'<a class="button" href="sell.html">Create event ↗</a>':'<a class="button" href="events.html">Browse events ↗</a>'}</div>${organizer?`<div class="stats-grid"><div class="stat-card"><span>PUBLISHED EVENTS</span><strong>${records.filter(e=>e.status==='published').length}</strong></div><div class="stat-card"><span>TICKETS SOLD</span><strong>${records.reduce((n,e)=>n+Number(e.ticketsSold||0),0)}</strong></div></div><div class="dashboard-list"><div class="list-heading"><h2>Your events</h2><a href="sell.html">+ New event</a></div>${records.length?records.map(e=>`<div class="dashboard-row"><a class="row-main" href="event.html?id=${encodeURIComponent(e.id)}"><strong>${escapeHtml(e.title)}</strong><small>${dateLabel(e.date)} · ${escapeHtml(e.status||'draft')}</small></a><span class="row-actions"><a href="manage-event.html?id=${encodeURIComponent(e.id)}">Edit</a><a href="event.html?id=${encodeURIComponent(e.id)}">View</a><button type="button" data-cancel-event="${escapeHtml(e.id)}">Cancel</button></span></div>`).join(''):'<p class="muted">No events yet. Create your first event to get started.</p>'}</div><section class="dashboard-checkin-panel"><div><p class="eyebrow">EVENT ENTRY</p><h2>Ticket check-in</h2><p class="muted">Scan an attendee’s current QR code or enter their permanent 12-character entry code. Each ticket can only be checked in once.</p></div><div id="dashboard-qr-reader" class="dashboard-qr-reader"></div><div class="dashboard-checkin-actions"><button class="button" id="dashboard-start-scan" type="button">Scan QR code</button><button class="button button-secondary" id="dashboard-stop-scan" type="button">Stop camera</button></div><form id="dashboard-checkin-form" class="dashboard-checkin-form"><label>Or enter the ticket code<input class="field" id="dashboard-entry-code" maxlength="12" autocomplete="off" placeholder="12-character entry code" required></label><button class="button" type="submit">Verify & check in ↗</button></form><div id="dashboard-checkin-result" aria-live="polite"></div><p class="muted tiny">Camera scanning requires HTTPS and permission to use the device camera.</p></section><div class="dashboard-list" style="margin-top:34px"><h2>Recent attendees</h2>${(await (await import('./firebase.js')).apiRequest('organizer-tickets')).map(t=>`<div class="dashboard-row"><span><strong>${escapeHtml(t.ownerName||t.ownerEmail)}</strong><small>${escapeHtml(t.eventTitle)} · ${escapeHtml(t.ticketTypeName)}</small></span><span>${t.checkedIn?'Checked in':'Not checked in'}</span></div>`).join('')||'<p class="muted">No ticket sales yet.</p>'}</div>`:`<div class="dashboard-list"><h2>Upcoming and past tickets</h2>${records.length?records.map(t=>`<a class="dashboard-row" href="ticket.html?id=${encodeURIComponent(t.id)}"><span><strong>${escapeHtml(t.eventTitle)}</strong><small>${dateLabel(t.eventDate)} · ${escapeHtml(t.ticketTypeName)}</small></span><span>${t.checkedIn?'Checked in':'View ticket ↗'}</span></a>`).join(''):'<p class="muted">You have no tickets yet. <a href="events.html">Explore events ↗</a></p>'}</div>`}</section></div>`;
-    if (organizer) setupDashboardCheckin(root);
-    root.querySelectorAll('[data-cancel-event]').forEach(btn=>btn.addEventListener('click',async()=>{if(!confirm('Cancel this event? It will no longer appear in public listings.'))return;try{const {apiRequest}=await import('./firebase.js');await apiRequest('event-delete',{eventId:btn.dataset.cancelEvent});toast('Event cancelled.');location.reload();}catch(err){toast(err.message,'error');}}));
+    root.innerHTML = `<div class="account-layout">
+      <aside class="account-sidebar">
+        <p class="eyebrow">MY ACCOUNT</p>
+        <a class="account-link active" href="dashboard.html">${organizer?'Overview':'My tickets'}</a>
+        ${organizer?'<a class="account-link" href="scan.html">Check-in desk</a>':''}
+        <a class="account-link" href="profile.html">Profile settings</a>
+      </aside>
+      <section class="account-main">
+        <div class="dashboard-heading">
+          <div>
+            <p class="eyebrow">${organizer?'ORGANIZER WORKSPACE':'YOUR TICKETS'}</p>
+            <h1>${organizer?'Overview':'My tickets'}</h1>
+            <p class="muted">Welcome back, ${escapeHtml(profile.name||user.email)}.</p>
+            <p class="account-session-line">Signed in as <strong>${escapeHtml(user.email||'')}</strong> · ${organizer?'Organizer account':'Attendee account'}</p>
+          </div>
+        </div>
+        ${organizer?`
+          <div class="stats-grid">
+            <div class="stat-card"><span>PUBLISHED EVENTS</span><strong>${records.filter(e=>e.status==='published').length}</strong></div>
+            <div class="stat-card"><span>TICKETS SOLD</span><strong>${records.reduce((n,e)=>n+Number(e.ticketsSold||0),0)}</strong></div>
+          </div>
+          <div class="dashboard-list">
+            <div class="list-heading"><h2>Your events</h2></div>
+            ${records.length?records.map(e=>`
+              <div class="dashboard-row">
+                <a class="row-main" href="manage-event.html?id=${encodeURIComponent(e.id)}">
+                  <strong>${escapeHtml(e.title)}</strong>
+                  <small>${dateLabel(e.date)} · ${escapeHtml(e.status||'draft')}</small>
+                </a>
+                <span class="row-actions"><a href="manage-event.html?id=${encodeURIComponent(e.id)}">Manage</a></span>
+              </div>`).join(''):'<p class="muted dashboard-empty">No events yet. <a href="sell.html">Create your first event</a>.</p>'}
+          </div>
+        `:`
+          <div class="dashboard-list">
+            <h2>Upcoming and past tickets</h2>
+            ${records.length?records.map(t=>`
+              <a class="dashboard-row" href="ticket.html?id=${encodeURIComponent(t.id)}">
+                <span><strong>${escapeHtml(t.eventTitle)}</strong><small>${dateLabel(t.eventDate)} · ${escapeHtml(t.ticketTypeName)}</small></span>
+                <span class="ticket-row-status">${t.checkedIn?'<span class="checkin-status checked">Checked in</span>':'View ticket'}</span>
+              </a>`).join(''):'<p class="muted dashboard-empty">You have no tickets yet. <a href="events.html">Explore events</a>.</p>'}
+          </div>
+        `}
+      </section>
+    </div>`;
   } catch(err){root.innerHTML=`<div class="empty-state"><h2>Dashboard unavailable</h2><p>${escapeHtml(err.message)}</p></div>`;}
 }
 
@@ -307,7 +348,7 @@ async function handleOnboarding() {
 
   const { getExistingProfile } = await import('./firebase.js');
   const profile = await getExistingProfile();
-  if (profile) { location.href = 'dashboard.html'; return; }
+  if (profile?.setupComplete === true) { location.href = 'dashboard.html'; return; }
 
   const nameField = $('#onboarding-name');
   if (nameField) nameField.value = user.displayName || profile?.name || user.email?.split('@')[0] || '';
@@ -333,6 +374,44 @@ async function handleOnboarding() {
       button.textContent = 'Complete setup ↗';
     }
   });
+}
+
+async function loadProfile() {
+  const form = $('#profile-form');
+  if (!form || !requireFirebase()) return;
+  const user = await authReady;
+  if (!user) { location.href = `login.html?next=${encodeURIComponent('profile.html')}`; return; }
+  const nameField = $('#profile-name', form);
+  const emailField = $('#profile-email', form);
+  const roleField = $('#profile-role', form);
+  const message = $('#profile-message', form);
+  const button = $('button[type="submit"]', form);
+  try {
+    const { getExistingProfile } = await import('./firebase.js');
+    const profile = await getExistingProfile();
+    if (!profile || !profile.setupComplete) { location.href = 'onboarding.html'; return; }
+    nameField.value = profile.name || user.displayName || '';
+    emailField.value = profile.email || user.email || '';
+    roleField.value = profile.role === 'organizer' || profile.role === 'admin' ? 'Organizer' : 'Attendee';
+    form.addEventListener('submit', async ev => {
+      ev.preventDefault();
+      const name = nameField.value.trim();
+      if (!name) { message.textContent = 'Please enter your name.'; return; }
+      button.disabled = true; button.textContent = 'Saving…'; message.textContent = '';
+      try {
+        const { updateAccountProfile, updateProfile } = await import('./firebase.js');
+        await updateAccountProfile({name});
+        await updateProfile(user, {displayName:name});
+        message.textContent = 'Your profile has been updated.';
+        toast('Profile saved.');
+        const navName = $('.account-identity strong');
+        if (navName) navName.textContent = name;
+      } catch (err) {
+        message.textContent = err.message || 'Could not save your profile.';
+        toast(message.textContent, 'error');
+      } finally { button.disabled = false; button.textContent = 'Save changes ↗'; }
+    });
+  } catch (err) { message.textContent = err.message || 'Could not load your profile.'; }
 }
 
 async function handleCreateEvent() {
@@ -391,8 +470,8 @@ onAuthStateChanged(auth, async user => {
       let profile = null;
       try { profile = await getCurrentProfile(); } catch (err) { console.warn('Could not load account profile for navigation:', err); }
       const displayName = profile?.name || user.displayName || user.email || 'Signed-in user';
-      const roleLabel = profile?.role === 'organizer' || profile?.role === 'admin' ? 'Organizer' : 'Attendee';
-      nav.innerHTML = `<span class="account-identity"><span class="account-state-dot"></span><span><strong>${escapeHtml(displayName)}</strong><small>${roleLabel} · Signed in</small></span></span><a href="${base}dashboard.html">Dashboard</a><a href="${base}profile.html">Profile</a><a href="#" data-action="logout">Sign out</a>`;
+      const roleLabel = profile?.role === 'organizer' || profile?.role === 'admin' ? 'Organizer' : profile?.role === 'attendee' ? 'Attendee' : 'Setup required';
+      nav.innerHTML = `<span class="account-identity"><span class="account-state-dot"></span><span><strong>${escapeHtml(displayName)}</strong><small>${roleLabel} · Signed in</small></span></span><a href="${base}${profile?.setupComplete ? "dashboard.html" : "onboarding.html"}">${profile?.setupComplete ? "Dashboard" : "Finish setup"}</a><a href="${base}profile.html">Profile</a><a href="#" data-action="logout">Sign out</a>`;
     } else {
       nav.innerHTML = `<span class="account-identity account-identity-out"><span class="account-state-dot"></span><span><strong>Not signed in</strong><small>Browsing as a guest</small></span></span><a href="${base}login.html">Sign in</a><a class="nav-cta" href="${base}signup.html">Create account</a>`;
     }

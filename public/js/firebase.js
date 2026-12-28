@@ -21,7 +21,7 @@ export async function getDoc(ref){const item=await api('get',{collection:ref.nam
 export async function getDocs(q){const items=await api('list',{collection:q.name,clauses:q.clauses||[]});return {docs:items.map(x=>({id:x.id,data:()=>x})),empty:!items.length};}
 export async function updateDoc(ref,data){return api('update',{collection:ref.name,id:ref.id,data});}
 export async function deleteDoc(ref){return api('delete',{collection:ref.name,id:ref.id});}
-export async function ensureProfile(user,displayName=''){let p=await api('profile');if(!p)p=await api('profile-upsert',{name:displayName||user.user_metadata?.display_name||user.email?.split('@')[0]||'TicketR user'});return p;}
+export async function ensureProfile(user){if(!user)return null;return api('profile');}
 export async function getExistingProfile(){return auth.currentUser?api('profile'):null;}
 export async function getCurrentProfile(){return auth.currentUser?ensureProfile(auth.currentUser):null;}
 export async function completeOnboarding(user,displayName,role){if(!user)throw Error('Please sign in.');return api('onboard',{name:displayName,role});}
