@@ -2,12 +2,12 @@
 
 ## Setup
 1. Create a Supabase project. In Authentication, enable Email and Google providers. Set the Site URL to your Netlify URL and add the deployed URL plus `http://localhost:8888/**` to Redirect URLs.
-2. Edit `public/js/config.js` with the Supabase project URL and publishable key. These are public client settings; never put a service-role key here.
+2. Edit `public/js/config.js` with the Supabase project URL and anon/public key. These are public client settings; never put a service-role key here.
 3. Create a MongoDB Atlas cluster and database named `ticketr`. Create a database user and allow network access for Netlify (for a first test you may use `0.0.0.0/0`, then tighten access if your deployment supports stable egress).
 4. Create a Cloudinary account.
 5. In Netlify → Site configuration → Environment variables, add:
    - `SUPABASE_URL`
-   - `SUPABASE_PUBLISHABLE_KEY`
+   - `SUPABASE_ANON_KEY`
    - `MONGODB_URI`
    - `MONGODB_DB` (use `ticketr`)
    - `CLOUDINARY_CLOUD_NAME`
@@ -15,7 +15,7 @@
    - `CLOUDINARY_API_SECRET`
    - `PAYSTACK_SECRET_KEY` (only needed when paid checkout is implemented)
 
-   `SUPABASE_URL` and `SUPABASE_PUBLISHABLE_KEY` are also used by the function for token verification.
+   `SUPABASE_URL` and `SUPABASE_ANON_KEY` are also used by the function for token verification.
 6. Deploy this folder to Netlify. For local development run `npm install` then `npm run dev`.
 
 ## Architecture

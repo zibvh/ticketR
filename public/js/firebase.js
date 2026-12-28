@@ -1,9 +1,9 @@
 import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm';
-import { SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY } from './config.js';
-export const configured = /^https:\/\//.test(SUPABASE_URL) && !SUPABASE_URL.includes('YOUR_') && SUPABASE_PUBLISHABLE_KEY && !SUPABASE_PUBLISHABLE_KEY.includes('YOUR_');
+import { SUPABASE_URL, SUPABASE_ANON_KEY } from './config.js';
+export const configured = /^https:\/\//.test(SUPABASE_URL) && !SUPABASE_URL.includes('YOUR_') && SUPABASE_ANON_KEY && !SUPABASE_ANON_KEY.includes('YOUR_');
 export const auth = { currentUser: null };
 export const db = {};
-const supabase = configured ? createClient(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY, { auth:{ persistSession:true, autoRefreshToken:true, detectSessionInUrl:true } }) : null;
+const supabase = configured ? createClient(SUPABASE_URL, SUPABASE_ANON_KEY, { auth:{ persistSession:true, autoRefreshToken:true, detectSessionInUrl:true } }) : null;
 let authCallbacks=[];
 if(supabase){ supabase.auth.getSession().then(({data})=>{auth.currentUser=data.session?.user||null;authCallbacks.forEach(cb=>cb(auth.currentUser));}); supabase.auth.onAuthStateChange((_event,session)=>{auth.currentUser=session?.user||null;authCallbacks.forEach(cb=>cb(auth.currentUser));}); }
 export function onAuthStateChanged(_auth,cb){authCallbacks.push(cb); if(auth.currentUser) queueMicrotask(()=>cb(auth.currentUser)); return ()=>authCallbacks=authCallbacks.filter(x=>x!==cb);}

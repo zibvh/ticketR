@@ -7,7 +7,7 @@ const json=(statusCode,data)=>({statusCode,headers:{'Content-Type':'application/
 export async function handler(event){if(event.httpMethod==='OPTIONS')return json(200,{});if(event.httpMethod!=='POST')return json(405,{error:'Method not allowed'});try{
  const body=JSON.parse(event.body||'{}'),{action}=body;let user=null;
  const token=(event.headers.authorization||event.headers.Authorization||'').replace(/^Bearer\s+/i,'');
- if(token){const sb=createClient(process.env.SUPABASE_URL,process.env.SUPABASE_PUBLISHABLE_KEY);const {data,error}=await sb.auth.getUser(token);if(error||!data.user)return json(401,{error:'Your session expired. Sign in again.'});user=data.user;}
+ if(token){const sb=createClient(process.env.SUPABASE_URL,process.env.SUPABASE_ANON_KEY);const {data,error}=await sb.auth.getUser(token);if(error||!data.user)return json(401,{error:'Your session expired. Sign in again.'});user=data.user;}
  const database=await db(),users=database.collection('users'),events=database.collection('events'),tickets=database.collection('tickets');
  const profile=()=>users.findOne({_id:user.id});
  if(action==='profile'){if(!user)return json(401,{error:'Sign in required.'});return json(200,{data:await profile()});}
