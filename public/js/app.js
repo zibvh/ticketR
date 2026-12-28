@@ -9,11 +9,12 @@ const dateLabel = value => { if (!value) return 'Date to be announced'; const d 
 const escapeHtml = value => String(value ?? '').replace(/[&<>"']/g, c => ({ '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;' }[c]));
 const toast = (message, type = 'info') => { let el = $('#toast'); if (!el) { el = document.createElement('div'); el.id = 'toast'; el.className = 'toast'; document.body.append(el); } el.textContent = message; el.dataset.type = type; el.classList.add('show'); clearTimeout(window.__toastTimer); window.__toastTimer = setTimeout(() => el.classList.remove('show'), 3600); };
 const requireFirebase = () => { if (!configured) { toast('Add your Supabase project URL and anon key in js/config.js first.', 'error'); return false; } return true; };
+const eventSkeleton = () => Array.from({length:6},()=>'<div class="event-card event-skeleton"><div class="event-card-image skeleton-block"></div><div class="event-card-body"><div class="skeleton-block skeleton-line"></div><div class="skeleton-block skeleton-line wide"></div><div class="skeleton-block skeleton-line short"></div></div></div>').join('');
 const eventCard = (id, e) => `<a class="event-card" href="event.html?id=${encodeURIComponent(id)}"><div class="event-card-image" style="${e.posterUrl ? `background-image:url('${escapeHtml(e.posterUrl)}')` : ''}"><span>${escapeHtml(e.category || 'EVENT')}</span></div><div class="event-card-body"><p class="muted small">${dateLabel(e.date)} · ${escapeHtml(e.city || 'Nigeria')}</p><h3>${escapeHtml(e.title)}</h3><p class="muted">${escapeHtml(e.venue || 'Venue to be announced')}</p><div class="event-card-bottom"><strong>${e.ticketTypes?.length ? (Math.min(...e.ticketTypes.map(t => Number(t.price || 0))) === 0 ? 'Free' : `From ${money(Math.min(...e.ticketTypes.map(t => Number(t.price || 0))))}`) : 'Tickets available'}</strong><span>View event ↗</span></div></div></a>`;
 
 async function loadEvents() {
   const grid = $('#events-grid'); if (!grid || !requireFirebase()) return;
-  grid.innerHTML = '<p class="muted">Loading events…</p>';
+  grid.innerHTML = eventSkeleton();
   try {
     const q = query(collection(db, 'events'), where('status', '==', 'published'), orderBy('date', 'asc'), limit(60));
     const snap = await getDocs(q);
@@ -32,36 +33,29 @@ async function loadEventDetail() {
   const root = $('#event-detail'); if (!root || !requireFirebase()) return;
   const id = new URLSearchParams(location.search).get('id');
   if (!id) { root.innerHTML = '<div class="empty-state"><h2>Event not found</h2><a href="events.html">Browse events</a></div>'; return; }
+  root.innerHTML = `<div class="detail-skeleton skeleton-block"></div><div class="skeleton-lines"><i></i><i></i><i></i></div>`;
   try {
     const snap = await getDoc(doc(db, 'events', id));
     if (!snap.exists() || snap.data().status !== 'published') throw new Error('This event is unavailable.');
-    const e = snap.data();
-    document.title = `${e.title} — ticketR`;
-    root.innerHTML = `<div class="detail-cover" style="${e.posterUrl ? `background-image:url('${escapeHtml(e.posterUrl)}')` : ''}"></div><div class="detail-layout"><div><p class="eyebrow">${escapeHtml(e.category || 'EVENT')} · ${escapeHtml(e.city || 'NIGERIA')}</p><h1>${escapeHtml(e.title)}</h1><p class="detail-description">${escapeHtml(e.description || 'More event information coming soon.')}</p><div class="detail-facts"><div><span>DATE</span><strong>${dateLabel(e.date)}${e.time ? ` · ${escapeHtml(e.time)}` : ''}</strong></div><div><span>VENUE</span><strong>${escapeHtml(e.venue || 'To be announced')}, ${escapeHtml(e.city || '')}</strong></div><div><span>ORGANIZED BY</span><strong>${escapeHtml(e.organizerName || 'Event organizer')}</strong></div></div></div><aside class="ticket-box"><p class="eyebrow">GET YOUR TICKET</p><h2>Choose a ticket</h2><div class="ticket-options">${(e.ticketTypes || []).map(t => `<label class="ticket-option"><input type="radio" name="ticket-type" value="${escapeHtml(t.id)}" ${Number(t.price) === Math.min(...(e.ticketTypes || []).map(x => Number(x.price))) ? 'checked' : ''}><span><strong>${escapeHtml(t.name)}</strong><small>${Number(t.price) === 0 ? 'Free' : money(t.price)} · ${Math.max(0, Number(t.quantity || 0) - Number(e.ticketsSold || 0))} remaining overall</small></span></label>`).join('')}</div><button class="button button-wide" id="get-ticket">Continue</button><p class="muted tiny">Free tickets are reserved instantly. Paid tickets continue to secure checkout.</p></aside></div>`;
-    $('#get-ticket')?.addEventListener('click', async () => {
-      const tierId = $('input[name="ticket-type"]:checked')?.value;
-      if (!tierId) return toast('Choose a ticket type.', 'error');
-      if (!auth.currentUser) { sessionStorage.setItem('ticketR_return', location.href); location.href = 'login.html'; return; }
-      const tier = (e.ticketTypes || []).find(t => t.id === tierId);
-      const btn = $('#get-ticket'); btn.disabled = true;
-      if (Number(tier?.price) > 0) {
-        btn.textContent = 'Opening checkout…';
-        try {
-          const { apiRequest } = await import('./firebase.js');
-          const result = await apiRequest('payment-initialize', { eventId: id, ticketTypeId: tierId });
-          location.href = result.authorizationUrl;
-        } catch (err) { toast(err.message, 'error'); btn.disabled = false; btn.textContent = 'Continue'; }
-        return;
-      }
-      btn.textContent = 'Reserving…';
-      try { const ticketId = await registerFreeTicket(id, tierId); location.href = `ticket.html?id=${ticketId}`; }
-      catch (err) { toast(err.message, 'error'); btn.disabled = false; btn.textContent = 'Continue'; }
+    const e = snap.data(); document.title = `${e.title} — ticketR`;
+    const tiers=(e.ticketTypes||[]).map(t=>{const key=String(t.id).replace(/[^a-zA-Z0-9_-]/g,'_');const sold=Number(e.ticketTypeSold?.[key]||0);return {...t,remaining:Math.max(0,Number(t.quantity||0)-sold)};});
+    root.innerHTML = `<div class="detail-cover" style="${e.posterUrl ? `background-image:url('${escapeHtml(e.posterUrl)}')` : ''}"></div><div class="detail-layout"><div><p class="eyebrow">${escapeHtml(e.category || 'EVENT')} · ${escapeHtml(e.city || 'NIGERIA')}</p><h1>${escapeHtml(e.title)}</h1><p class="detail-description">${escapeHtml(e.description || 'More event information coming soon.')}</p><div class="detail-facts"><div><span>DATE</span><strong>${dateLabel(e.date)}${e.time ? ` · ${escapeHtml(e.time)}` : ''}</strong></div><div><span>VENUE</span><strong>${escapeHtml(e.venue || 'To be announced')}, ${escapeHtml(e.city || '')}</strong></div><div><span>ORGANIZED BY</span><strong>${escapeHtml(e.organizerName || 'Event organizer')}</strong></div></div></div><aside class="ticket-box"><p class="eyebrow">GET IN</p><h2>Choose your ticket</h2><div class="ticket-options">${tiers.map((t,i)=>`<label class="ticket-option ${t.remaining<=0?'sold-out':''}"><input type="radio" name="ticket-type" value="${escapeHtml(t.id)}" ${i===0?'checked':''} ${t.remaining<=0?'disabled':''}><span><strong>${escapeHtml(t.name)}</strong><small>${Number(t.price)===0?'Free':money(t.price)} · ${t.remaining>0?`${t.remaining} left`:'Sold out'}</small></span></label>`).join('')}</div><button class="button button-wide" id="get-ticket" ${tiers.every(t=>t.remaining<=0)?'disabled':''}>Get tickets ↗</button><p class="muted tiny">Going with people? Add each attendee and we'll send every ticket to their own email.</p></aside></div>`;
+    const btn=$('#get-ticket');btn?.addEventListener('click',()=>{
+      const tierId=$('input[name="ticket-type"]:checked')?.value;if(!tierId)return toast('Choose an available ticket type.','error');const tier=tiers.find(t=>t.id===tierId);if(!tier||tier.remaining<=0)return toast('That ticket type is sold out.','error');
+      const old=$('#purchase-modal');if(old)old.remove();const modal=document.createElement('div');modal.id='purchase-modal';modal.className='purchase-overlay';modal.innerHTML=`<section class="purchase-panel"><button class="modal-close" type="button" aria-label="Close">×</button><p class="eyebrow">${escapeHtml(e.title)}</p><h2>Who's coming?</h2><p class="muted small">${escapeHtml(tier.name)} · ${Number(tier.price)===0?'Free':money(tier.price)} each · <strong>${tier.remaining} available</strong></p><div class="purchase-mode"><label><input type="radio" name="purchase-mode" value="self" checked> Buy for myself</label><label><input type="radio" name="purchase-mode" value="others"> Buy for others</label></div><div id="attendee-fields"><div class="attendee-row"><label>Your name<input class="field attendee-name" autocomplete="name" placeholder="e.g. Zibah" required></label><label>Email address<input class="field attendee-email" type="email" autocomplete="email" placeholder="you@example.com" required></label></div></div><button type="button" id="add-attendee" class="button-secondary add-attendee">+ Add another person</button><div class="purchase-total"><span id="ticket-count-label">1 ticket</span><strong id="purchase-total">${money(tier.price)}</strong></div><button class="button button-wide" id="confirm-purchase">${Number(tier.price)===0?'Reserve ticket':'Continue to payment'} ↗</button><p class="muted tiny">Each attendee gets a separate ticket and a separate email.</p></section>`;document.body.append(modal);
+      const fields=$('#attendee-fields',modal),add=$('#add-attendee',modal),countLabel=$('#ticket-count-label',modal),total=$('#purchase-total',modal),modeInputs=$$('input[name="purchase-mode"]',modal);
+      const update=()=>{const n=$$('.attendee-row',fields).length;countLabel.textContent=`${n} ticket${n===1?'':'s'}`;total.textContent=money(Number(tier.price)*n);add.disabled=n>=tier.remaining;add.textContent=n>=tier.remaining?'Maximum available reached':'+ Add another person';};
+      const switchMode=()=>{const others=$('input[name="purchase-mode"]:checked',modal).value==='others';if(!others){fields.innerHTML='<div class="attendee-row"><label>Your name<input class="field attendee-name" autocomplete="name" placeholder="e.g. Zibah" required></label><label>Email address<input class="field attendee-email" type="email" autocomplete="email" placeholder="you@example.com" required></label></div>';add.classList.add('hidden');}else{fields.innerHTML='<div class="attendee-row"><label>Attendee name<input class="field attendee-name" placeholder="e.g. Zibah" required></label><label>Attendee email<input class="field attendee-email" type="email" placeholder="name@example.com" required></label></div>';add.classList.remove('hidden');}update();};
+      modeInputs.forEach(x=>x.addEventListener('change',switchMode));add.addEventListener('click',()=>{const n=$$('.attendee-row',fields).length;if(n>=tier.remaining)return;const row=document.createElement('div');row.className='attendee-row';row.innerHTML='<label>Attendee name<input class="field attendee-name" placeholder="e.g. Zibah" required></label><label>Attendee email<input class="field attendee-email" type="email" placeholder="name@example.com" required></label><button type="button" class="remove-attendee" aria-label="Remove attendee">×</button>';row.querySelector('.remove-attendee').addEventListener('click',()=>{row.remove();update();});fields.append(row);update();});
+      $('.modal-close',modal).addEventListener('click',()=>modal.remove());modal.addEventListener('click',ev=>{if(ev.target===modal)modal.remove();});
+      $('#confirm-purchase',modal).addEventListener('click',async ev=>{const action=ev.currentTarget;const rows=$$('.attendee-row',fields);const attendees=rows.map(row=>({name:$('.attendee-name',row).value.trim(),email:$('.attendee-email',row).value.trim()}));if(attendees.some(x=>!x.name||!/^\S+@\S+\.\S+$/.test(x.email))){toast('Enter a name and valid email for every attendee.','error');return;}if(attendees.length>tier.remaining){toast(`Only ${tier.remaining} tickets remain.`,'error');return;}if(!auth.currentUser){sessionStorage.setItem('ticketR_return',location.href);location.href='login.html';return;}action.disabled=true;action.textContent='Getting your tickets…';try{const {apiRequest}=await import('./firebase.js');if(Number(tier.price)>0){const result=await apiRequest('payment-initialize',{eventId:id,ticketTypeId:tierId,attendees});location.href=result.authorizationUrl;}else{const result=await apiRequest('ticket-free',{eventId:id,ticketTypeId:tierId,attendees});localStorage.setItem('ticketR_issued_tickets',JSON.stringify(result.ticketAccess||result.ticketIds.map(id=>({id}))));sessionStorage.setItem('ticketR_issued_tickets',JSON.stringify(result.ticketAccess||result.ticketIds.map(id=>({id}))));toast(`${result.count} ticket${result.count===1?'':'s'} ready. Email delivery is optional.`);location.href=`ticket.html?id=${encodeURIComponent(result.ticketIds[0])}`;}}catch(err){toast(err.message,'error');action.disabled=false;action.textContent=Number(tier.price)===0?'Reserve ticket':'Continue to payment';}});
     });
   } catch (err) { root.innerHTML = `<div class="empty-state"><h2>Event unavailable</h2><p>${escapeHtml(err.message)}</p><a href="events.html">Browse events</a></div>`; }
 }
 
 async function loadDashboard() {
   const root = $('#dashboard-content'); if (!root || !requireFirebase()) return;
+  root.innerHTML='<div class="skeleton-block dashboard-skeleton"></div><div class="skeleton-lines"><i></i><i></i><i></i></div>';
   const user = await authReady; if (!user) { location.href = 'login.html'; return; }
   try {
     const profile = await getCurrentProfile();
@@ -76,16 +70,71 @@ async function loadDashboard() {
 
 async function loadTicket() {
   const root = $('#ticket-content'); if (!root || !requireFirebase()) return;
-  const user = await authReady;
-  if (!user) { location.href = 'login.html'; return; }
-  const id = new URLSearchParams(location.search).get('id');
+  root.innerHTML='<div class="ticket-skeleton skeleton-block"></div><div class="skeleton-lines"><i></i><i></i><i></i></div>';
+  await authReady;
+  const params=new URLSearchParams(location.search),id=params.get('id');
+  const stored=(()=>{try{return JSON.parse(localStorage.getItem('ticketR_issued_tickets')||sessionStorage.getItem('ticketR_issued_tickets')||'[]')}catch{return []}})();
+  const saved=stored.find(x=>x.id===id),accessKey=params.get('access')||saved?.accessKey||'';
+  if(accessKey&&!params.get('access')){params.set('access',accessKey);history.replaceState({},'',`${location.pathname}?${params.toString()}`);}
+  if(!id){root.innerHTML='<div class="empty-state"><h2>Ticket not found</h2><a href="dashboard.html">My tickets</a></div>';return;}
   try {
-    const snap = await getDoc(doc(db, 'tickets', id));
-    if (!snap.exists() || snap.data().ownerUid !== auth.currentUser.uid) throw new Error('Ticket not found.');
-    const t = snap.data();
-    root.innerHTML = `<div class="digital-ticket"><div class="ticket-top"><span class="logo">ticket<span>R</span></span><span class="ticket-status">${t.checkedIn ? 'CHECKED IN' : 'VALID TICKET'}</span></div><p class="eyebrow">${escapeHtml(t.ticketTypeName)}</p><h1>${escapeHtml(t.eventTitle)}</h1><div class="ticket-meta"><div><span>DATE</span><strong>${dateLabel(t.eventDate)}</strong></div><div><span>VENUE</span><strong>${escapeHtml(t.eventVenue || 'See event details')}</strong></div><div><span>ATTENDEE</span><strong>${escapeHtml(t.ownerName || t.ownerEmail)}</strong></div></div><div class="qr-wrap"><div id="ticket-qr"></div><small>Ticket ID: ${escapeHtml(id)}</small></div><p class="muted tiny">Present this QR code at the entrance. Each ticket can only be checked in once.</p></div>`;
-    if (window.QRCode) new window.QRCode($('#ticket-qr'), { text: id, width: 190, height: 190, correctLevel: window.QRCode.CorrectLevel.M });
-  } catch (err) { root.innerHTML = `<div class="empty-state"><h2>Ticket unavailable</h2><p>${escapeHtml(err.message)}</p><a href="dashboard.html">Back to dashboard</a></div>`; }
+    const {apiRequest}=await import('./firebase.js');
+    const ticketRefs=stored.length>1&&stored.some(x=>x.id===id)?stored:[{id,accessKey}];
+    const records=[];
+    for(const ref of ticketRefs){
+      try {
+        const data=await apiRequest('ticket-token',{ticketId:ref.id,accessKey:ref.accessKey|| (ref.id===id?accessKey:'')});
+        records.push({ref,data});
+      } catch(error) {
+        if(ref.id===id) throw error;
+      }
+    }
+    if(!records.length) throw new Error('No active tickets were found for this purchase.');
+    const activeIndex=Math.max(0,records.findIndex(x=>x.ref.id===id));
+    const makeUrl=ref=>`${location.origin}${location.pathname}?id=${encodeURIComponent(ref.id)}${ref.accessKey?'&access='+encodeURIComponent(ref.accessKey):''}`;
+    root.innerHTML=`<div class="ticket-batch-heading"><p class="eyebrow">YOUR TICKETS</p><h1>${records.length===1?'Your ticket':`${records.length} tickets, all here.`}</h1><p class="muted">Each ticket belongs to one attendee. Scroll through the collection; nothing will automatically send you away.</p><div class="ticket-batch-actions"><button class="button" id="download-all-tickets" type="button">Download all as ZIP ↓</button><button class="button button-secondary" id="share-ticket-collection" type="button">Share collection ↗</button></div></div><div class="ticket-collection">${records.map(({ref,data},i)=>{const t=data.ticket;return `<section class="ticket-item" data-ticket-index="${i}"><div class="ticket-item-heading"><span><strong>${escapeHtml(t.ownerName||t.ownerEmail)}</strong><small>${escapeHtml(t.ownerEmail)}</small></span><span class="ticket-number">TICKET ${String(i+1).padStart(2,'0')} / ${String(records.length).padStart(2,'0')}</span></div><div class="ticket-actions"><button class="button button-small" data-download-ticket="${i}" type="button">Download image ↓</button><button class="button button-secondary button-small" data-share-ticket="${i}" type="button">Share ↗</button><a class="text-link" target="_blank" rel="noopener" href="https://wa.me/?text=${encodeURIComponent(`Your ticket for ${t.eventTitle}: ${makeUrl(ref)}`)}">WhatsApp ↗</a><a class="text-link" href="mailto:${encodeURIComponent(t.ownerEmail)}?subject=${encodeURIComponent('Your ticket for '+t.eventTitle)}&body=${encodeURIComponent('Open your ticket: '+makeUrl(ref))}">Email ↗</a></div><article class="digital-ticket" id="ticket-card-${i}"><div class="ticket-top"><span class="logo">ticket<span>R</span></span><span class="ticket-status">YOUR TICKET</span></div><p class="eyebrow">${escapeHtml(t.ticketTypeName)}</p><h2>${escapeHtml(t.eventTitle)}</h2><div class="ticket-meta"><div><span>DATE</span><strong>${dateLabel(t.eventDate)}</strong></div><div><span>VENUE</span><strong>${escapeHtml(t.eventVenue||'See event details')}</strong></div><div><span>ATTENDEE</span><strong>${escapeHtml(t.ownerName||t.ownerEmail)}</strong></div><div><span>EMAIL</span><strong>${escapeHtml(t.ownerEmail)}</strong></div></div><div class="qr-wrap"><div id="ticket-qr-${i}"></div><small>QR code refreshes automatically. Your entry code stays the same.</small><span class="entry-code-label">YOUR PERMANENT ENTRY CODE</span><strong class="live-entry-code">${escapeHtml(data.entryCode)}</strong></div><p class="muted tiny">Show the current QR code or give the organiser your 12-character entry code. Both become inactive immediately after check-in.</p><div class="ticket-footer">ticketR · A Creovah product</div></article></section>`;}).join('')}</div>`;
+    const renderQr=(index,data)=>{
+      const target=$(`#ticket-qr-${index}`); if(!target)return;
+      target.innerHTML='';
+      if(window.QRCode)new window.QRCode(target,{text:data.qrPayload,width:210,height:210,correctLevel:window.QRCode.CorrectLevel.M});
+    };
+    records.forEach((record,i)=>renderQr(i,record.data));
+    const downloadPng=async index=>{
+      const record=records[index],t=record.data.ticket,card=$(`#ticket-card-${index}`);
+      if(!window.html2canvas)throw new Error('Image export is still loading. Try again in a moment.');
+      const canvas=await window.html2canvas(card,{backgroundColor:'#171613',scale:2,useCORS:true});
+      const blob=await new Promise(resolve=>canvas.toBlob(resolve,'image/png'));
+      if(!blob)throw new Error('Could not create ticket image.');
+      return {blob,name:`ticketR-${String(t.eventTitle).toLowerCase().replace(/[^a-z0-9]+/g,'-')}-${record.ref.id.slice(-6)}.png`};
+    };
+    $$('[data-download-ticket]',root).forEach(btn=>btn.addEventListener('click',async()=>{try{const {blob,name}=await downloadPng(Number(btn.dataset.downloadTicket));const url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(url),1500);}catch(err){toast(err.message,'error');}}));
+    $$('[data-share-ticket]',root).forEach(btn=>btn.addEventListener('click',async()=>{const index=Number(btn.dataset.shareTicket),record=records[index],t=record.data.ticket,url=makeUrl(record.ref);try{if(navigator.share)await navigator.share({title:`Ticket for ${t.eventTitle}`,text:`${t.ownerName}'s ticket for ${t.eventTitle}.`,url});else{await navigator.clipboard.writeText(url);toast('Private ticket link copied.');}}catch(err){if(err.name!=='AbortError')toast('Could not open sharing options.','error');}}));
+    $('#share-ticket-collection')?.addEventListener('click',async()=>{const urls=records.map(({ref,data})=>`${data.ticket.ownerName}: ${makeUrl(ref)}`).join('\n');try{await navigator.clipboard.writeText(urls);toast('All private ticket links copied. Share each with its attendee.');}catch{toast('Use the share button on each ticket.','error');}});
+    $('#download-all-tickets')?.addEventListener('click',async btnEvent=>{
+      const button=btnEvent.currentTarget;button.disabled=true;button.textContent='Preparing tickets…';
+      try{
+        if(!window.JSZip)throw new Error('ZIP export is unavailable. Download tickets individually instead.');
+        const zip=new window.JSZip();
+        for(let i=0;i<records.length;i++){const {blob,name}=await downloadPng(i);zip.file(name,blob);}
+        const blob=await zip.generateAsync({type:'blob'}),url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download=`ticketR-${records.length}-tickets.zip`;a.click();setTimeout(()=>URL.revokeObjectURL(url),2000);
+      }catch(err){toast(err.message,'error');}finally{button.disabled=false;button.textContent='Download all as ZIP ↓';}
+    });
+    // Keep the page and scroll position intact. Refresh only QR payloads, never the whole ticket DOM.
+    const refresh=async()=>{
+      for(let i=0;i<records.length;i++){
+        try{const next=await apiRequest('ticket-token',{ticketId:records[i].ref.id,accessKey:records[i].ref.accessKey||(records[i].ref.id===id?accessKey:'')});records[i].data=next;renderQr(i,next);}
+        catch(error){const item=$(`[data-ticket-index="${i}"]`,root);if(item){const status=item.querySelector('.ticket-status');if(status)status.textContent='INACTIVE';}}
+      }
+    };
+    const timer=setInterval(()=>{if(!document.body.contains(root)){clearInterval(timer);return;}refresh();},25000);
+    document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&document.body.contains(root))refresh();});
+    // Browser back/forward cache retains the ticket page; session fallback preserves its scroll if it must be rebuilt.
+    const scrollKey=`ticketR_scroll:${location.pathname}${location.search}`;
+    if(history.scrollRestoration)history.scrollRestoration='auto';
+    const savedScroll=sessionStorage.getItem(scrollKey);
+    if(savedScroll!==null){requestAnimationFrame(()=>window.scrollTo(0,Number(savedScroll)||0));sessionStorage.removeItem(scrollKey);}
+    window.addEventListener('pagehide',()=>sessionStorage.setItem(scrollKey,String(window.scrollY)),{once:true});
+  }catch(err){root.innerHTML=`<div class="empty-state"><h2>Ticket unavailable</h2><p>${escapeHtml(err.message)}</p><a href="dashboard.html">Back to my tickets</a></div>`;}
 }
 
 async function handleAuth() {
@@ -223,10 +272,10 @@ async function handleCheckin() {
   const user = await authReady;
   if (!user) { location.href = 'login.html'; return; }
   form.addEventListener('submit', async ev => {
-    ev.preventDefault(); const id = $('#ticket-id').value.trim(); const result = $('#checkin-result');
+    ev.preventDefault(); const code = $('#ticket-id').value.trim(); const result = $('#checkin-result');
     try {
-      const { verifyAndCheckIn } = await import('./firebase.js');
-      const checked = await verifyAndCheckIn(id);
+      const { apiRequest } = await import('./firebase.js');
+      const checked = await apiRequest('ticket-checkin', { code });
       result.innerHTML = `<p class="success-text">✓ Entry approved — ${escapeHtml(checked.attendee || 'Attendee')}</p>`;
     } catch (err) { result.innerHTML = `<p class="error-text">${escapeHtml(err.message)}</p>`; }
   });
