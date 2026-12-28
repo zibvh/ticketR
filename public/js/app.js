@@ -47,10 +47,8 @@ async function loadEventDetail() {
       if (Number(tier?.price) > 0) {
         btn.textContent = 'Opening checkout…';
         try {
-          const token = await auth.currentUser.getIdToken();
-          const response = await fetch('/api/payments/initialize', { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` }, body: JSON.stringify({ eventId: id, ticketTypeId: tierId }) });
-          const result = await response.json();
-          if (!response.ok) throw new Error(result.error || 'Could not start checkout.');
+          const { apiRequest } = await import('./firebase.js');
+          const result = await apiRequest('payment-initialize', { eventId: id, ticketTypeId: tierId });
           location.href = result.authorizationUrl;
         } catch (err) { toast(err.message, 'error'); btn.disabled = false; btn.textContent = 'Continue'; }
         return;
@@ -64,14 +62,16 @@ async function loadEventDetail() {
 
 async function loadDashboard() {
   const root = $('#dashboard-content'); if (!root || !requireFirebase()) return;
-  const user = await authReady;
-  if (!user) { location.href = 'login.html'; return; }
-  const profile = await getCurrentProfile();
-  const organizer = profile?.role === 'organizer' || profile?.role === 'admin';
-  const q = organizer ? query(collection(db, 'events'), where('organizerUid', '==', auth.currentUser.uid), orderBy('createdAt', 'desc')) : query(collection(db, 'tickets'), where('ownerUid', '==', auth.currentUser.uid), orderBy('createdAt', 'desc'));
-  const snap = await getDocs(q);
-  const records = snap.docs.map(d => ({ id: d.id, ...d.data() }));
-  root.innerHTML = `<div class="dashboard-heading"><div><p class="eyebrow">YOUR SPACE</p><h1>${organizer ? 'Organizer dashboard' : 'Your tickets'}</h1><p class="muted">Welcome back, ${escapeHtml(profile?.name || auth.currentUser.email)}.</p></div>${organizer ? '<a class="button" href="sell.html">Create event ↗</a>' : '<a class="button" href="events.html">Find events ↗</a>'}</div>${organizer ? `<div class="stats-grid"><div class="stat-card"><span>EVENTS</span><strong>${records.length}</strong></div><div class="stat-card"><span>TICKETS SOLD</span><strong>${records.reduce((n,e) => n + Number(e.ticketsSold || 0),0)}</strong></div></div><div class="dashboard-list"><h2>Your events</h2>${records.length ? records.map(e => `<a class="dashboard-row" href="event.html?id=${e.id}"><span><strong>${escapeHtml(e.title)}</strong><small>${dateLabel(e.date)} · ${escapeHtml(e.status)}</small></span><span>↗</span></a>`).join('') : '<p class="muted">You have not created an event yet.</p>'}</div>` : `<div class="dashboard-list"><h2>Upcoming and past tickets</h2>${records.length ? records.map(t => `<a class="dashboard-row" href="ticket.html?id=${t.id}"><span><strong>${escapeHtml(t.eventTitle)}</strong><small>${dateLabel(t.eventDate)} · ${escapeHtml(t.ticketTypeName)}</small></span><span>${t.checkedIn ? 'Used' : 'View ↗'}</span></a>`).join('') : '<p class="muted">You have no tickets yet. <a href="events.html">Explore events ↗</a></p>'}</div>`}`;
+  const user = await authReady; if (!user) { location.href = 'login.html'; return; }
+  try {
+    const profile = await getCurrentProfile();
+    if (!profile) { location.href='onboarding.html'; return; }
+    const organizer = profile.role === 'organizer' || profile.role === 'admin';
+    const q = organizer ? query(collection(db,'events'),where('organizerUid','==',user.uid),orderBy('createdAt','desc')) : query(collection(db,'tickets'),where('ownerUid','==',user.uid),orderBy('createdAt','desc'));
+    const snap=await getDocs(q),records=snap.docs.map(d=>({id:d.id,...d.data()}));
+    root.innerHTML = `<div class="account-layout"><aside class="account-sidebar"><p class="eyebrow">MY ACCOUNT</p><a class="account-link active" href="dashboard.html">${organizer?'Overview':'My tickets'}</a>${organizer?'<a class="account-link" href="sell.html">Create event</a><a class="account-link" href="scan.html">Check-in desk</a>':''}<a class="account-link" href="profile.html">Profile settings</a><a class="account-link" href="events.html">Browse events</a></aside><section class="account-main"><div class="dashboard-heading"><div><p class="eyebrow">${organizer?'ORGANIZER WORKSPACE':'YOUR TICKETS'}</p><h1>${organizer?'Dashboard':'My tickets'}</h1><p class="muted">Welcome back, ${escapeHtml(profile.name||user.email)}.</p></div>${organizer?'<a class="button" href="sell.html">Create event ↗</a>':'<a class="button" href="events.html">Browse events ↗</a>'}</div>${organizer?`<div class="stats-grid"><div class="stat-card"><span>PUBLISHED EVENTS</span><strong>${records.filter(e=>e.status==='published').length}</strong></div><div class="stat-card"><span>TICKETS SOLD</span><strong>${records.reduce((n,e)=>n+Number(e.ticketsSold||0),0)}</strong></div></div><div class="dashboard-list"><div class="list-heading"><h2>Your events</h2><a href="sell.html">+ New event</a></div>${records.length?records.map(e=>`<div class="dashboard-row"><a class="row-main" href="event.html?id=${encodeURIComponent(e.id)}"><strong>${escapeHtml(e.title)}</strong><small>${dateLabel(e.date)} · ${escapeHtml(e.status||'draft')}</small></a><span class="row-actions"><a href="manage-event.html?id=${encodeURIComponent(e.id)}">Edit</a><a href="event.html?id=${encodeURIComponent(e.id)}">View</a><button type="button" data-cancel-event="${escapeHtml(e.id)}">Cancel</button></span></div>`).join(''):'<p class="muted">No events yet. Create your first event to get started.</p>'}</div><div class="dashboard-list" style="margin-top:34px"><h2>Recent attendees</h2>${(await (await import('./firebase.js')).apiRequest('organizer-tickets')).map(t=>`<div class="dashboard-row"><span><strong>${escapeHtml(t.ownerName||t.ownerEmail)}</strong><small>${escapeHtml(t.eventTitle)} · ${escapeHtml(t.ticketTypeName)}</small></span><span>${t.checkedIn?'Checked in':'Not checked in'}</span></div>`).join('')||'<p class="muted">No ticket sales yet.</p>'}</div>`:`<div class="dashboard-list"><h2>Upcoming and past tickets</h2>${records.length?records.map(t=>`<a class="dashboard-row" href="ticket.html?id=${encodeURIComponent(t.id)}"><span><strong>${escapeHtml(t.eventTitle)}</strong><small>${dateLabel(t.eventDate)} · ${escapeHtml(t.ticketTypeName)}</small></span><span>${t.checkedIn?'Checked in':'View ticket ↗'}</span></a>`).join(''):'<p class="muted">You have no tickets yet. <a href="events.html">Explore events ↗</a></p>'}</div>`}</section></div>`;
+    root.querySelectorAll('[data-cancel-event]').forEach(btn=>btn.addEventListener('click',async()=>{if(!confirm('Cancel this event? It will no longer appear in public listings.'))return;try{const {apiRequest}=await import('./firebase.js');await apiRequest('event-delete',{eventId:btn.dataset.cancelEvent});toast('Event cancelled.');location.reload();}catch(err){toast(err.message,'error');}}));
+  } catch(err){root.innerHTML=`<div class="empty-state"><h2>Dashboard unavailable</h2><p>${escapeHtml(err.message)}</p></div>`;}
 }
 
 async function loadTicket() {
@@ -161,11 +161,9 @@ async function handleOnboarding() {
     return;
   }
 
-  const profile = await getCurrentProfile();
-  if (profile && (profile.role === 'organizer' || profile.role === 'admin')) {
-    location.href = 'dashboard.html';
-    return;
-  }
+  const { getExistingProfile } = await import('./firebase.js');
+  const profile = await getExistingProfile();
+  if (profile) { location.href = 'dashboard.html'; return; }
 
   const nameField = $('#onboarding-name');
   if (nameField) nameField.value = user.displayName || profile?.name || user.email?.split('@')[0] || '';
@@ -200,7 +198,7 @@ async function handleCreateEvent() {
   const profile = await getCurrentProfile();
   if (profile?.role !== 'organizer' && profile?.role !== 'admin') {
     $('#organizer-gate')?.classList.remove('hidden'); form.classList.add('hidden');
-    $('#become-organizer')?.addEventListener('click', async () => { await updateDoc(doc(db, 'users', auth.currentUser.uid), { role: 'organizer' }); location.reload(); });
+    $('#become-organizer')?.addEventListener('click', () => toast('Organizer access is selected during account setup. Contact ticketR support if you need your account type corrected.', 'error'));
     return;
   }
   form.addEventListener('submit', async ev => {
@@ -218,6 +216,8 @@ async function handleCreateEvent() {
   $$('.remove-tier').forEach(b => b.addEventListener('click', () => b.closest('.ticket-tier').remove()));
 }
 
+async function loadManageEvent(){const form=$('#manage-event-form');if(!form||!requireFirebase())return;const user=await authReady;if(!user){location.href='login.html';return;}const profile=await getCurrentProfile();if(!['organizer','admin'].includes(profile?.role)){location.href='dashboard.html';return;}const id=new URLSearchParams(location.search).get('id');try{const snap=await getDoc(doc(db,'events',id));if(!snap.exists()||snap.data().organizerUid!==user.uid)throw new Error('Event not found or you do not have access.');const e=snap.data();for(const key of ['title','category','date','time','city','venue','description'])if(form.elements[key])form.elements[key].value=e[key]||'';form.addEventListener('submit',async ev=>{ev.preventDefault();const btn=$('button[type="submit"]',form);btn.disabled=true;try{const data=Object.fromEntries(['title','category','date','time','city','venue','description'].map(k=>[k,form.elements[k].value.trim()]));const {apiRequest}=await import('./firebase.js');await apiRequest('event-update',{eventId:id,data});toast('Event updated.');location.href='dashboard.html';}catch(err){toast(err.message,'error');btn.disabled=false;}});}catch(err){form.innerHTML=`<div class="empty-state"><h2>Cannot manage event</h2><p>${escapeHtml(err.message)}</p><a href="dashboard.html">Back to dashboard</a></div>`;}}
+
 async function handleCheckin() {
   const form = $('#checkin-form'); if (!form || !requireFirebase()) return;
   const user = await authReady;
@@ -225,13 +225,9 @@ async function handleCheckin() {
   form.addEventListener('submit', async ev => {
     ev.preventDefault(); const id = $('#ticket-id').value.trim(); const result = $('#checkin-result');
     try {
-      const snap = await getDoc(doc(db, 'tickets', id));
-      if (!snap.exists()) throw new Error('Ticket not found.');
-      const ticket = snap.data(); const eventSnap = await getDoc(doc(db, 'events', ticket.eventId));
-      if (!eventSnap.exists() || eventSnap.data().organizerUid !== auth.currentUser.uid) throw new Error('This ticket does not belong to one of your events.');
-      if (ticket.status !== 'valid' || ticket.checkedIn) throw new Error('This ticket has already been used or is invalid.');
-      await updateDoc(doc(db, 'tickets', id), { checkedIn: true, checkedInAt: new Date() });
-      result.innerHTML = `<p class="success-text">✓ Entry approved — ${escapeHtml(ticket.ownerName || ticket.ownerEmail)}</p>`;
+      const { verifyAndCheckIn } = await import('./firebase.js');
+      const checked = await verifyAndCheckIn(id);
+      result.innerHTML = `<p class="success-text">✓ Entry approved — ${escapeHtml(checked.attendee || 'Attendee')}</p>`;
     } catch (err) { result.innerHTML = `<p class="error-text">${escapeHtml(err.message)}</p>`; }
   });
 }
@@ -250,9 +246,11 @@ onAuthStateChanged(auth, user => {
 if ($('#events-grid')) { loadEvents().then(setupSearch); }
 if ($('#event-detail')) loadEventDetail();
 if ($('#dashboard-content')) loadDashboard();
+if ($('#profile-form')) loadProfile();
 if ($('#ticket-content')) loadTicket();
 if ($('#auth-form')) handleAuth();
 if ($('#onboarding-form')) handleOnboarding();
 if ($('#event-form')) handleCreateEvent();
 if ($('#checkin-form')) handleCheckin();
+if ($('#manage-event-form')) loadManageEvent();
 if (!configured) document.addEventListener('DOMContentLoaded', () => { const n = $('#firebase-notice'); if (n) n.classList.remove('hidden'); });

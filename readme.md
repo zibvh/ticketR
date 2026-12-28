@@ -1,29 +1,42 @@
-# ticketR — Netlify + Supabase Auth + MongoDB + Cloudinary
+# ticketR — Netlify + Supabase Auth + MongoDB + Cloudinary + Paystack
 
-## Setup
-1. Create a Supabase project. In Authentication, enable Email and Google providers. Set the Site URL to your Netlify URL and add the deployed URL plus `http://localhost:8888/**` to Redirect URLs.
-2. Edit `public/js/config.js` with the Supabase project URL and anon/public key. These are public client settings; never put a service-role key here.
-3. Create a MongoDB Atlas cluster and database named `ticketr`. Create a database user and allow network access for Netlify (for a first test you may use `0.0.0.0/0`, then tighten access if your deployment supports stable egress).
-4. Create a Cloudinary account.
-5. In Netlify → Site configuration → Environment variables, add:
-   - `SUPABASE_URL`
-   - `SUPABASE_ANON_KEY`
-   - `MONGODB_URI`
-   - `MONGODB_DB` (use `ticketr`)
-   - `CLOUDINARY_CLOUD_NAME`
-   - `CLOUDINARY_API_KEY`
-   - `CLOUDINARY_API_SECRET`
-   - `PAYSTACK_SECRET_KEY` (only needed when paid checkout is implemented)
+## Deploy to Netlify
+- Base directory: leave blank
+- Build command: leave blank (static frontend; Netlify bundles the function)
+- Publish directory: `public`
+- Functions directory: `netlify/functions` (already configured in `netlify.toml`)
 
-   `SUPABASE_URL` and `SUPABASE_ANON_KEY` are also used by the function for token verification.
-6. Deploy this folder to Netlify. For local development run `npm install` then `npm run dev`.
+## Configure Supabase
+1. Enable Email and Google providers in Supabase Authentication.
+2. Set the Site URL to your deployed Netlify URL.
+3. Add the deployed URL and `/html/auth-callback.html` to Authentication → URL Configuration → Redirect URLs.
+4. In `public/js/config.js`, set the Supabase project URL and public anon/publishable key. The frontend key is public; never put a service-role or secret key there.
 
-## Architecture
-- Netlify serves the existing static ticketR interface and the serverless API.
-- Supabase is used for authentication only.
-- MongoDB stores user profiles, events and tickets.
-- Cloudinary stores event posters; uploads are signed by the server.
-- Paystack secret is reserved as a server-side environment variable. Paid checkout is not yet implemented in this build; the existing interface labels paid checkout as unavailable.
+## Netlify environment variables
+Add these separately (one variable per entry):
+- `SUPABASE_URL` — project URL
+- `SUPABASE_ANON_KEY` — public anon/publishable key (same key value used by the frontend)
+- `MONGODB_URI` — MongoDB connection string only; do not append the database name
+- `MONGODB_DB` — `ticketr`
+- `CLOUDINARY_CLOUD_NAME`
+- `CLOUDINARY_API_KEY`
+- `CLOUDINARY_API_SECRET`
+- `PAYSTACK_SECRET_KEY` — test secret key for test checkout
 
-## Important
-This build wires signup/login/Google OAuth, onboarding, event listing, event publishing, free ticket reservation, dashboards and organizer check-in to the new API. Existing Firebase accounts/data do not automatically migrate. The app's legacy check-in flow is retained; secure single-use check-in should be upgraded to an atomic server endpoint before public launch. Do not publish secrets or commit `.env`.
+Never put MongoDB, Cloudinary, or Paystack secret values in frontend files or Git.
+
+## Account roles
+New accounts choose one role during onboarding:
+- **Event organizer:** browse and buy tickets, view tickets, edit profile, create/manage events, see event ticket sales/attendees, and check in tickets.
+- **Event goer:** browse events, buy tickets, view only their own tickets, and edit their profile. Organizer controls are not shown and protected API actions reject attendee accounts. Existing roles cannot be changed through profile editing or by submitting onboarding again.
+
+## Payments
+Paid ticket checkout is initialized by the Netlify function using `PAYSTACK_SECRET_KEY`, then redirected to Paystack-hosted checkout. The callback verifies the transaction server-side before issuing a ticket. The public Paystack test key is included in `public/js/config.js` for frontend configuration; hosted checkout does not expose or require the secret key in the browser.
+
+## Data and services
+- Supabase: authentication only
+- MongoDB Atlas: profiles, events, tickets and payment references
+- Cloudinary: event poster uploads, signed by the backend
+- Netlify Functions: authenticated API, Paystack initialize/verify and organizer actions
+
+Existing Firebase users and data are not automatically migrated. Test with Paystack test mode and test accounts before using live payments.
