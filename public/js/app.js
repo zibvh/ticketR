@@ -157,47 +157,54 @@ async function loadDashboard() {
     const organizer = profile.role === 'organizer' || profile.role === 'admin';
     const q = organizer ? query(collection(db,'events'),where('organizerUid','==',user.uid),orderBy('createdAt','desc')) : query(collection(db,'tickets'),where('ownerUid','==',user.uid),orderBy('createdAt','desc'));
     const snap=await getDocs(q),records=snap.docs.map(d=>({id:d.id,...d.data()}));
-    root.innerHTML = `<div class="account-layout">
-      <aside class="account-sidebar">
-        <p class="eyebrow">MY ACCOUNT</p>
+    const displayName=profile.name||user.email?.split('@')[0]||'there';
+    root.innerHTML = `<div class="account-layout account-layout-v2">
+      <aside class="account-sidebar account-sidebar-v2">
+        <p class="eyebrow">YOUR SPACE</p>
         <a class="account-link active" href="dashboard.html">${organizer?'Overview':'My tickets'}</a>
-        ${organizer?'<a class="account-link" href="scan.html">Check-in desk</a>':''}
-        <a class="account-link" href="profile.html">Profile settings</a>
+        ${organizer?'<a class="account-link" href="scan.html">Check-in</a>':''}
+        <a class="account-link" href="profile.html">Profile</a>
       </aside>
-      <section class="account-main">
-        <div class="dashboard-heading">
-          <div>
-            <p class="eyebrow">${organizer?'ORGANIZER WORKSPACE':'YOUR TICKETS'}</p>
-            <h1>${organizer?'Overview':'My tickets'}</h1>
-            <p class="muted">Welcome back, ${escapeHtml(profile.name||user.email)}.</p>
-            <p class="account-session-line">Signed in as <strong>${escapeHtml(user.email||'')}</strong> · ${organizer?'Organizer account':'Attendee account'}</p>
+      <section class="account-main account-main-v2">
+        <section class="account-hero ${organizer?'organizer-hero':'attendee-hero'}">
+          <div class="account-hero-copy">
+            <p class="eyebrow">${organizer?'THE HOST STUDIO':'YOUR TICKETS. YOUR PLANS.'}</p>
+            <h1>${organizer?'Make it happen.':`Good to have you back, ${escapeHtml(displayName)}.`}</h1>
+            <p class="account-hero-sub">${organizer?'Your events, your crowd, your numbers. Everything you need to keep the day moving.':'Every ticket you collect lives here. Pick up where your plans left off.'}</p>
+            <div class="account-session-line"><span class="account-state-dot"></span><span>Signed in as <strong>${escapeHtml(user.email||'')}</strong><i>·</i>${organizer?'Organiser':'Attendee'} account</span></div>
           </div>
-        </div>
+          <div class="account-hero-art" aria-hidden="true">
+            <span class="hero-art-stamp">${organizer?'HOST':'GO OUT'}</span>
+            <span class="hero-art-ticket"><b>tR</b><i>✳</i><small>${organizer?'YOUR STAGE':'YOUR ENTRY'}</small></span>
+            <span class="hero-art-orbit"></span>
+          </div>
+          <span class="account-hero-index">${organizer?'01 / HOST DESK':'01 / MY TICKETS'}</span>
+        </section>
         ${organizer?`
-          <div class="stats-grid">
-            <div class="stat-card"><span>PUBLISHED EVENTS</span><strong>${records.filter(e=>e.status==='published').length}</strong></div>
-            <div class="stat-card"><span>TICKETS SOLD</span><strong>${records.reduce((n,e)=>n+Number(e.ticketsSold||0),0)}</strong></div>
+          <div class="account-metric-grid">
+            <div class="account-metric"><span>LIVE EVENTS</span><strong>${records.filter(e=>e.status==='published').length.toString().padStart(2,'0')}</strong><small>Published and visible</small></div>
+            <div class="account-metric metric-accent"><span>TICKETS SOLD</span><strong>${records.reduce((n,e)=>n+Number(e.ticketsSold||0),0).toString().padStart(2,'0')}</strong><small>Across your events</small></div>
+            <div class="account-metric metric-note"><span>YOUR NEXT MOVE</span><strong>Stay ready<span>↗</span></strong><small>Keep event details current</small></div>
           </div>
-          <div class="dashboard-list">
-            <div class="list-heading"><h2>Your events</h2></div>
-            ${records.length?records.map(e=>`
-              <div class="dashboard-row">
-                <a class="row-main" href="manage-event.html?id=${encodeURIComponent(e.id)}">
-                  <strong>${escapeHtml(e.title)}</strong>
-                  <small>${dateLabel(e.date)} · ${escapeHtml(e.status||'draft')}</small>
-                </a>
-                <span class="row-actions"><a href="manage-event.html?id=${encodeURIComponent(e.id)}">Manage</a></span>
-              </div>`).join(''):'<p class="muted dashboard-empty">No events yet. <a href="sell.html">Create your first event</a>.</p>'}
-          </div>
+          <section class="account-events-section">
+            <div class="account-section-heading"><div><p class="eyebrow">ON YOUR CALENDAR</p><h2>Your events<span>.</span></h2></div><span class="account-section-count">${records.length.toString().padStart(2,'0')} TOTAL</span></div>
+            ${records.length?`<div class="account-event-list">${records.map((e,i)=>`
+              <a class="account-event-row" href="manage-event.html?id=${encodeURIComponent(e.id)}">
+                <span class="account-event-index">${String(i+1).padStart(2,'0')}</span>
+                <span class="account-event-info"><strong>${escapeHtml(e.title)}</strong><small>${dateLabel(e.date)} <i>·</i> ${escapeHtml(e.status||'draft')}</small></span>
+                <span class="account-event-open">Manage <b>↗</b></span>
+              </a>`).join('')}</div>`:`<div class="account-empty-scene"><span class="empty-scene-mark">✳</span><div><h3>Your stage is waiting.</h3><p>No events have been created yet. Start with an idea and build the experience around it.</p></div><a href="sell.html">Create your first event ↗</a></div>`}
+          </section>
         `:`
-          <div class="dashboard-list">
-            <h2>Upcoming and past tickets</h2>
-            ${records.length?records.map(t=>`
-              <a class="dashboard-row" href="ticket.html?id=${encodeURIComponent(t.id)}">
-                <span><strong>${escapeHtml(t.eventTitle)}</strong><small>${dateLabel(t.eventDate)} · ${escapeHtml(t.ticketTypeName)}</small></span>
-                <span class="ticket-row-status">${t.checkedIn?'<span class="checkin-status checked">Checked in</span>':'View ticket'}</span>
-              </a>`).join(''):'<p class="muted dashboard-empty">You have no tickets yet. <a href="events.html">Explore events</a>.</p>'}
-          </div>
+          <section class="account-tickets-section">
+            <div class="account-section-heading"><div><p class="eyebrow">THE LINE-UP</p><h2>Upcoming &amp; past tickets<span>.</span></h2></div><span class="account-section-count">${records.length.toString().padStart(2,'0')} SAVED</span></div>
+            ${records.length?`<div class="account-ticket-list">${records.map((t,i)=>`
+              <a class="account-ticket-row" href="ticket.html?id=${encodeURIComponent(t.id)}">
+                <span class="ticket-row-number">${String(i+1).padStart(2,'0')}</span>
+                <span class="ticket-row-main"><strong>${escapeHtml(t.eventTitle||'Your event')}</strong><small>${dateLabel(t.eventDate)} <i>·</i> ${escapeHtml(t.ticketTypeName||'General admission')}</small></span>
+                <span class="ticket-row-state">${t.checkedIn?'<b class="checkin-status checked">Checked in</b>':'Open ticket <b>↗</b>'}</span>
+              </a>`).join('')}</div>`:`<div class="account-empty-scene attendee-empty"><span class="empty-scene-mark">✳</span><div><h3>Your next story starts somewhere.</h3><p>You haven't collected any tickets yet. There are people to meet, rooms to discover and memories waiting to happen.</p></div><a href="events.html">Find something happening ↗</a></div>`}
+          </section>
         `}
       </section>
     </div>`;

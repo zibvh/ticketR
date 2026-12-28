@@ -340,3 +340,106 @@ h1,h2,h3{font-family:'Space Grotesk',sans-serif}
 .account-main .dashboard-empty { padding: 22px 0; }
 .account-sidebar { gap: 3px; }
 .ticket-row-status { color: var(--muted); font-size: .84rem; }
+
+
+/* ticketR account world — editorial, energetic, responsive */
+.account-layout-v2{grid-template-columns:176px minmax(0,1fr);gap:clamp(26px,5vw,68px);width:100%;max-width:100%}
+.account-sidebar-v2{border:0;padding:12px 0 0;gap:8px;min-width:0}
+.account-sidebar-v2 .eyebrow{font-size:.68rem;letter-spacing:.16em;color:#ff7768;margin:0 0 14px}
+.account-sidebar-v2 .account-link{width:max-content;max-width:100%;padding:10px 0;border:0;border-radius:0;background:transparent!important;box-shadow:none!important;color:#aaa49a;font-size:.9rem;transition:color .18s ease}
+.account-sidebar-v2 .account-link:hover{color:#fff}
+.account-sidebar-v2 .account-link.active{color:#fff;font-weight:700;position:relative}
+.account-sidebar-v2 .account-link.active:after{content:"";position:absolute;left:0;right:0;bottom:2px;height:2px;background:#ff5949}
+.account-main-v2{width:100%;min-width:0;max-width:100%}
+.account-hero{position:relative;isolation:isolate;overflow:hidden;min-height:300px;padding:clamp(24px,4vw,48px);display:flex;align-items:center;justify-content:space-between;gap:24px;background:#1a1715;margin:0 0 24px}
+.account-hero:before{content:"";position:absolute;z-index:-1;width:340px;height:340px;border-radius:50%;right:4%;top:-54%;background:radial-gradient(circle,rgba(255,81,63,.27),rgba(255,81,63,0) 68%)}
+.account-hero:after{content:"";position:absolute;z-index:-1;left:0;bottom:0;width:100%;height:4px;background:linear-gradient(90deg,#ff5949 0 22%,#d9f45b 22% 24%,transparent 24%)}
+.account-hero-copy{position:relative;z-index:2;max-width:590px;min-width:0}
+.account-hero .eyebrow{color:#d9f45b;font:700 .72rem 'Space Mono',monospace;letter-spacing:.13em;margin-bottom:18px}
+.account-hero h1{font-size:clamp(2.55rem,6vw,5.4rem);line-height:.94;letter-spacing:-.065em;margin:0 0 18px;max-width:610px;overflow-wrap:anywhere}
+.account-hero-sub{color:#c1bbb1;max-width:480px;font-size:clamp(.95rem,1.5vw,1.1rem);line-height:1.6;margin:0}
+.account-session-line{display:flex;align-items:flex-start;gap:9px;margin-top:24px;max-width:100%;font-size:.78rem;line-height:1.55;color:#bdb7ae;overflow-wrap:anywhere;word-break:break-word}
+.account-session-line strong{color:#f5f1e9;overflow-wrap:anywhere}
+.account-session-line i{font-style:normal;padding:0 4px;color:#ff7668}
+.account-session-line .account-state-dot{margin-top:6px;flex:0 0 8px}
+.account-hero-art{position:relative;flex:0 0 220px;height:220px;display:grid;place-items:center;transform:rotate(7deg)}
+.hero-art-ticket{position:relative;z-index:2;width:154px;height:194px;padding:18px 15px;background:#f4f0e8;color:#151412;display:flex;flex-direction:column;justify-content:space-between;box-shadow:10px 12px 0 #ff5949}
+.hero-art-ticket:before,.hero-art-ticket:after{content:"";position:absolute;top:50%;width:20px;height:20px;border-radius:50%;background:#1a1715;transform:translateY(-50%)}
+.hero-art-ticket:before{left:-10px}.hero-art-ticket:after{right:-10px}
+.hero-art-ticket b{font:800 2.8rem 'Space Grotesk',sans-serif;letter-spacing:-.12em}
+.hero-art-ticket i{font-style:normal;font-size:3.5rem;line-height:1;color:#ff5949;align-self:center}
+.hero-art-ticket small{font:700 .58rem 'Space Mono',monospace;letter-spacing:.12em}
+.hero-art-stamp{position:absolute;z-index:3;top:0;right:-10px;padding:9px 12px;background:#d9f45b;color:#141510;font:700 .66rem 'Space Mono',monospace;transform:rotate(-12deg)}
+.account-hero-index{position:absolute;right:20px;bottom:13px;color:#827c74;font: .6rem 'Space Mono',monospace;letter-spacing:.1em}
+.account-metric-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:0;margin:28px 0 54px}
+.account-metric{min-width:0;padding:16px 20px 18px 0;position:relative}
+.account-metric+.account-metric{padding-left:20px}
+.account-metric+.account-metric:before{content:"";position:absolute;left:0;top:12px;bottom:12px;width:1px;background:rgba(245,241,233,.10)}
+.account-metric>span{display:block;color:#a8a197;font:700 .65rem 'Space Mono',monospace;letter-spacing:.1em}
+.account-metric strong{display:block;margin:12px 0 5px;font:700 clamp(2.5rem,5vw,4.1rem)/.95 'Space Grotesk',sans-serif;letter-spacing:-.07em}
+.account-metric small{color:#8f8980;font-size:.75rem}
+.metric-accent strong{color:#ff6858}
+.metric-note strong{font-size:clamp(1.6rem,3vw,2.5rem);letter-spacing:-.05em}
+.metric-note strong span{color:#d9f45b;margin-left:6px}
+.account-section-heading{display:flex;justify-content:space-between;align-items:end;gap:16px;margin-bottom:18px}
+.account-section-heading .eyebrow{color:#d9f45b;font:700 .68rem 'Space Mono',monospace;letter-spacing:.14em;margin:0 0 9px}
+.account-section-heading h2{font-size:clamp(1.9rem,4vw,3rem);line-height:1;letter-spacing:-.055em;margin:0;overflow-wrap:anywhere}
+.account-section-heading h2 span{color:#ff5949}
+.account-section-count{flex:0 0 auto;color:#8f8980;font: .62rem 'Space Mono',monospace;letter-spacing:.1em;padding-bottom:4px}
+.account-event-list,.account-ticket-list{display:grid;gap:0}
+.account-event-row,.account-ticket-row{min-width:0;display:grid;grid-template-columns:42px minmax(0,1fr) auto;align-items:center;gap:14px;padding:20px 0;color:var(--text);text-decoration:none;position:relative}
+.account-event-row:before,.account-ticket-row:before{content:"";position:absolute;left:0;right:0;bottom:0;height:1px;background:rgba(245,241,233,.10);transform-origin:left;transition:transform .2s ease,background .2s ease}
+.account-event-row:hover:before,.account-ticket-row:hover:before{height:2px;background:#ff5949}
+.account-event-index,.ticket-row-number{font:700 .72rem 'Space Mono',monospace;color:#ff7468}
+.account-event-info,.ticket-row-main{display:grid;gap:6px;min-width:0}
+.account-event-info strong,.ticket-row-main strong{font-size:1.12rem;line-height:1.2;overflow-wrap:anywhere}
+.account-event-info small,.ticket-row-main small{color:#a7a097;font-size:.78rem;overflow-wrap:anywhere}
+.account-event-info small i,.ticket-row-main small i{font-style:normal;color:#ff7468;padding:0 4px}
+.account-event-open,.ticket-row-state{white-space:nowrap;color:#c4beb4;font-size:.78rem}
+.account-event-open b,.ticket-row-state>b:not(.checkin-status){color:#ff6858;margin-left:5px}
+.account-empty-scene{position:relative;overflow:hidden;min-height:230px;margin-top:12px;padding:clamp(22px,4vw,40px);background:linear-gradient(110deg,#1b1916 0%,#1b1916 62%,#241713 100%);display:grid;grid-template-columns:76px minmax(0,1fr);align-items:center;gap:12px 20px}
+.empty-scene-mark{grid-row:1/3;font-size:4.8rem;line-height:1;color:#ff5949;transform:rotate(-13deg)}
+.account-empty-scene h3{font-size:clamp(1.5rem,3vw,2.25rem);letter-spacing:-.045em;margin:0 0 8px}
+.account-empty-scene p{max-width:500px;color:#aaa49a;font-size:.9rem;line-height:1.6;margin:0}
+.account-empty-scene>a{grid-column:2;justify-self:start;margin-top:10px;color:#d9f45b;font-weight:700;font-size:.85rem}
+.attendee-empty{background:linear-gradient(110deg,#1b1916 0%,#1b1916 58%,#231916 100%)}
+.account-tickets-section{margin-top:8px}
+.checkin-status.checked{color:#72d69a}
+@media(max-width:760px){
+ .account-layout-v2{grid-template-columns:minmax(0,1fr);gap:25px}
+ .account-sidebar-v2{display:flex;align-items:center;gap:20px;flex-wrap:wrap;padding:0 0 8px}
+ .account-sidebar-v2 .eyebrow{width:100%;margin:0 0 2px}
+ .account-sidebar-v2 .account-link{padding:7px 0 10px;font-size:.84rem}
+ .account-sidebar-v2 .account-link.active:after{bottom:2px}
+ .account-hero{min-height:260px;padding:25px 22px;gap:8px}
+ .account-hero-art{flex-basis:130px;height:155px;transform:rotate(7deg) scale(.78);transform-origin:center}
+ .account-hero-copy{max-width:calc(100% - 105px)}
+ .account-hero h1{font-size:clamp(2.25rem,9vw,3.7rem)}
+ .account-hero-sub{font-size:.88rem}
+ .account-session-line{font-size:.7rem;max-width:100%}
+ .account-metric-grid{grid-template-columns:repeat(2,minmax(0,1fr));margin:20px 0 40px}
+ .account-metric{padding:13px 12px 15px 0}
+ .account-metric+.account-metric{padding-left:14px}
+ .account-metric:nth-child(3){grid-column:1/-1;padding-left:0;border-top:1px solid rgba(245,241,233,.10);margin-top:10px;padding-top:18px}
+ .account-metric:nth-child(3):before{display:none}
+ .account-event-row,.account-ticket-row{grid-template-columns:28px minmax(0,1fr);gap:10px;padding:17px 0}
+ .account-event-open,.ticket-row-state{grid-column:2;justify-self:start;font-size:.72rem}
+ .account-section-heading{align-items:flex-start;flex-direction:column;gap:8px}
+ .account-section-heading h2{font-size:clamp(1.8rem,7vw,2.55rem)}
+ .account-empty-scene{grid-template-columns:46px minmax(0,1fr);gap:10px 13px;min-height:210px}
+ .empty-scene-mark{font-size:3rem}
+ .account-empty-scene p{font-size:.82rem}
+}
+@media(max-width:420px){
+ .account-hero{min-height:245px;padding:21px 17px}
+ .account-hero-copy{max-width:100%;padding-right:66px}
+ .account-hero-art{position:absolute;right:-31px;bottom:5px;opacity:.72;transform:rotate(7deg) scale(.62);transform-origin:bottom right}
+ .account-hero h1{font-size:clamp(2.15rem,10vw,2.8rem)}
+ .account-hero-sub{max-width:310px}
+ .account-session-line{padding-right:2px}
+ .account-metric-grid{gap:0}
+ .account-section-heading h2{max-width:100%}
+ .account-empty-scene{padding:22px 17px}
+}
+
+.account-main-v2,.account-main-v2 *{min-width:0}.account-main-v2{overflow:hidden}.account-main-v2 h1,.account-main-v2 h2,.account-main-v2 p{max-width:100%;overflow-wrap:anywhere}
