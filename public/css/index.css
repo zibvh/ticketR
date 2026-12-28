@@ -432,3 +432,21 @@ main,
         scroll-behavior: auto;
     }
 }
+
+/* ticketR culture refresh */
+:root{--background:#10100f;--surface:#191817;--text:#f5f1e9;--muted:#aaa49a;--line:#393531;--accent:#ff513f}
+body{background:radial-gradient(ellipse at 78% 8%,rgba(255,81,63,.13),transparent 32%),var(--background)}
+.site-header{height:88px}
+.navigation .nav-cta{background:var(--accent);border-color:var(--accent);color:#171412;font-weight:700}
+.hero{min-height:560px;grid-template-columns:1fr 260px;gap:55px}
+.hero h1{font-weight:700;letter-spacing:-.095em;font-size:clamp(3.5rem,8vw,7rem)}
+.hero h1 span{color:var(--accent)}
+.quick-start{border-left:2px solid var(--accent)}
+.button{border-radius:5px}
+.step h3{font-weight:700}
+@media(max-width:700px){.hero{min-height:0}.hero h1{font-size:clamp(3.4rem,12vw,5.4rem)}}
+
+/* Parent company attribution */
+.brand-credit { color: var(--muted); font-size: .72rem; letter-spacing: .02em; }
+.brand-credit strong { color: var(--text); font-weight: 600; }
+@media (max-width: 640px) { .site-footer .brand-credit { flex-basis: 100%; } }
