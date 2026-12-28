@@ -38,8 +38,20 @@ async function loadEventDetail() {
     const snap = await getDoc(doc(db, 'events', id));
     if (!snap.exists() || snap.data().status !== 'published') throw new Error('This event is unavailable.');
     const e = snap.data(); document.title = `${e.title} — ticketR`;
+    const user = await authReady;
+    let profile = null;
+    if (user) { try { profile = await getCurrentProfile(); } catch {} }
+    const organizer = ['organizer','admin'].includes(profile?.role);
+    const isOwner = organizer && e.organizerUid === user?.uid;
     const tiers=(e.ticketTypes||[]).map(t=>{const key=String(t.id).replace(/[^a-zA-Z0-9_-]/g,'_');const sold=Number(e.ticketTypeSold?.[key]||0);return {...t,remaining:Math.max(0,Number(t.quantity||0)-sold)};});
-    root.innerHTML = `<div class="detail-cover" style="${e.posterUrl ? `background-image:url('${escapeHtml(e.posterUrl)}')` : ''}"></div><div class="detail-layout"><div><p class="eyebrow">${escapeHtml(e.category || 'EVENT')} · ${escapeHtml(e.city || 'NIGERIA')}</p><h1>${escapeHtml(e.title)}</h1><p class="detail-description">${escapeHtml(e.description || 'More event information coming soon.')}</p><div class="detail-facts"><div><span>DATE</span><strong>${dateLabel(e.date)}${e.time ? ` · ${escapeHtml(e.time)}` : ''}</strong></div><div><span>VENUE</span><strong>${escapeHtml(e.venue || 'To be announced')}, ${escapeHtml(e.city || '')}</strong></div><div><span>ORGANIZED BY</span><strong>${escapeHtml(e.organizerName || 'Event organizer')}</strong></div></div></div><aside class="ticket-box"><p class="eyebrow">GET IN</p><h2>Choose your ticket</h2><div class="ticket-options">${tiers.map((t,i)=>`<label class="ticket-option ${t.remaining<=0?'sold-out':''}"><input type="radio" name="ticket-type" value="${escapeHtml(t.id)}" ${i===0?'checked':''} ${t.remaining<=0?'disabled':''}><span><strong>${escapeHtml(t.name)}</strong><small>${Number(t.price)===0?'Free':money(t.price)} · ${t.remaining>0?`${t.remaining} left`:'Sold out'}</small></span></label>`).join('')}</div><button class="button button-wide" id="get-ticket" ${tiers.every(t=>t.remaining<=0)?'disabled':''}>Get tickets ↗</button><p class="muted tiny">Going with people? Add each attendee and we'll send every ticket to their own email.</p></aside></div>`;
+    const cover = `<div class="detail-cover" style="${e.posterUrl ? `background-image:url('${escapeHtml(e.posterUrl)}')` : ''}"></div>`;
+    const facts = `<div class="detail-facts"><div><span>DATE</span><strong>${dateLabel(e.date)}${e.time ? ` · ${escapeHtml(e.time)}` : ''}</strong></div><div><span>VENUE</span><strong>${escapeHtml(e.venue || 'To be announced')}, ${escapeHtml(e.city || '')}</strong></div><div><span>ORGANIZED BY</span><strong>${escapeHtml(e.organizerName || 'Event organizer')}</strong></div></div>`;
+    if (isOwner) {
+      root.innerHTML = `${cover}<div class="organizer-event-page"><div class="organizer-event-heading"><div><p class="eyebrow">YOUR EVENT · ORGANIZER VIEW</p><h1>${escapeHtml(e.title)}</h1><p class="detail-description">${escapeHtml(e.description || 'More event information coming soon.')}</p></div><span class="event-status-pill">${escapeHtml(e.status || 'published')}</span></div>${facts}<div class="organizer-event-actions"><a class="button" href="manage-event.html?id=${encodeURIComponent(id)}">Edit event details</a><a class="button button-secondary" href="dashboard.html">Back to dashboard</a><a class="button button-secondary" href="scan.html">Open check-in desk</a></div><div class="organizer-event-ticket-summary"><p class="eyebrow">TICKET INVENTORY</p><div class="organizer-tier-list">${tiers.map(t=>`<div class="organizer-tier-row"><span><strong>${escapeHtml(t.name)}</strong><small>${t.remaining} remaining</small></span><strong>${Number(t.price)===0?'Free':money(t.price)}</strong></div>`).join('')}</div><p class="muted tiny">This is your organiser view. Ticket purchasing is not available to organiser accounts.</p></div></div>`;
+      return;
+    }
+    root.innerHTML = `${cover}<div class="detail-layout"><div><p class="eyebrow">${escapeHtml(e.category || 'EVENT')} · ${escapeHtml(e.city || 'NIGERIA')}</p><h1>${escapeHtml(e.title)}</h1><p class="detail-description">${escapeHtml(e.description || 'More event information coming soon.')}</p>${facts}</div><aside class="ticket-box">${organizer?'<p class="eyebrow">ORGANIZER ACCOUNT</p><h2>Ticket purchases unavailable</h2><p class="muted">Organiser accounts can manage events and check in attendees, but cannot purchase tickets.</p><a class="button button-wide" href="dashboard.html">Open dashboard ↗</a>':`<p class="eyebrow">GET IN</p><h2>Choose your ticket</h2><div class="ticket-options">${tiers.map((t,i)=>`<label class="ticket-option ${t.remaining<=0?'sold-out':''}"><input type="radio" name="ticket-type" value="${escapeHtml(t.id)}" ${i===0?'checked':''} ${t.remaining<=0?'disabled':''}><span><strong>${escapeHtml(t.name)}</strong><small>${Number(t.price)===0?'Free':money(t.price)} · ${t.remaining>0?`${t.remaining} left`:'Sold out'}</small></span></label>`).join('')}</div><button class="button button-wide" id="get-ticket" ${tiers.every(t=>t.remaining<=0)?'disabled':''}>Get tickets ↗</button><p class="muted tiny">Going with people? Add each attendee and we'll send every ticket to their own email.</p>`}</aside></div>`;
+    if (organizer) return;
     const btn=$('#get-ticket');btn?.addEventListener('click',()=>{
       const tierId=$('input[name="ticket-type"]:checked')?.value;if(!tierId)return toast('Choose an available ticket type.','error');const tier=tiers.find(t=>t.id===tierId);if(!tier||tier.remaining<=0)return toast('That ticket type is sold out.','error');
       const old=$('#purchase-modal');if(old)old.remove();const modal=document.createElement('div');modal.id='purchase-modal';modal.className='purchase-overlay';modal.innerHTML=`<section class="purchase-panel"><button class="modal-close" type="button" aria-label="Close">×</button><p class="eyebrow">${escapeHtml(e.title)}</p><h2>Who's coming?</h2><p class="muted small">${escapeHtml(tier.name)} · ${Number(tier.price)===0?'Free':money(tier.price)} each · <strong>${tier.remaining} available</strong></p><div class="purchase-mode"><label><input type="radio" name="purchase-mode" value="self" checked> Buy for myself</label><label><input type="radio" name="purchase-mode" value="others"> Buy for others</label></div><div id="attendee-fields"><div class="attendee-row"><label>Your name<input class="field attendee-name" autocomplete="name" placeholder="e.g. Zibah" required></label><label>Email address<input class="field attendee-email" type="email" autocomplete="email" placeholder="you@example.com" required></label></div></div><button type="button" id="add-attendee" class="button-secondary add-attendee">+ Add another person</button><div class="purchase-total"><span id="ticket-count-label">1 ticket</span><strong id="purchase-total">${money(tier.price)}</strong></div><button class="button button-wide" id="confirm-purchase">${Number(tier.price)===0?'Reserve ticket':'Continue to payment'} ↗</button><p class="muted tiny">Each attendee gets a separate ticket and a separate email.</p></section>`;document.body.append(modal);
@@ -53,6 +65,88 @@ async function loadEventDetail() {
   } catch (err) { root.innerHTML = `<div class="empty-state"><h2>Event unavailable</h2><p>${escapeHtml(err.message)}</p><a href="events.html">Browse events</a></div>`; }
 }
 
+async function setupDashboardCheckin(root) {
+  const form = $('#dashboard-checkin-form', root);
+  if (!form) return;
+  const input = $('#dashboard-entry-code', form);
+  const result = $('#dashboard-checkin-result', root);
+  const submit = $('button[type="submit"]', form);
+  const scannerWrap = $('#dashboard-qr-reader', root);
+  const startButton = $('#dashboard-start-scan', root);
+  const stopButton = $('#dashboard-stop-scan', root);
+  let scanner = null;
+  let scanning = false;
+  let busy = false;
+
+  const showResult = (message, ok=false) => {
+    result.innerHTML = `<p class="${ok?'success-text':'error-text'}">${ok?'✓ ':''}${escapeHtml(message)}</p>`;
+  };
+  const checkIn = async raw => {
+    const code = String(raw || '').trim();
+    if (!code || busy) return;
+    busy = true;
+    submit.disabled = true;
+    submit.textContent = 'Verifying ticket…';
+    result.innerHTML = '<p class="muted">Checking ticket validity…</p>';
+    try {
+      const {apiRequest} = await import('./firebase.js');
+      const checked = await apiRequest('ticket-checkin', {code});
+      showResult(`Entry approved · ${checked.attendee || 'Attendee'} · ${checked.event || ''}`, true);
+      input.value = '';
+      if (scanner && scanning) {
+        try { await scanner.stop(); } catch {}
+        scanning = false;
+        startButton.disabled = false;
+        stopButton.disabled = true;
+      }
+    } catch (err) {
+      showResult(err.message || 'Could not verify this ticket.');
+    } finally {
+      busy = false;
+      submit.disabled = false;
+      submit.textContent = 'Verify & check in ↗';
+    }
+  };
+  form.addEventListener('submit', ev => {
+    ev.preventDefault();
+    checkIn(input.value);
+  });
+
+  startButton?.addEventListener('click', async () => {
+    if (!window.Html5Qrcode) {
+      showResult('The QR scanner could not load. You can still enter the 12-character code.');
+      return;
+    }
+    try {
+      scanner = scanner || new Html5Qrcode('dashboard-qr-reader');
+      await scanner.start(
+        {facingMode:'environment'},
+        {fps:10, qrbox:{width:230,height:230}},
+        decodedText => {
+          input.value = decodedText;
+          checkIn(decodedText);
+        },
+        () => {}
+      );
+      scanning = true;
+      startButton.disabled = true;
+      stopButton.disabled = false;
+      result.innerHTML = '<p class="muted">Camera is active. Point it at the attendee’s ticket QR code.</p>';
+    } catch (err) {
+      showResult(err?.message || 'Could not start the camera. Check camera permission and try again.');
+    }
+  });
+  stopButton?.addEventListener('click', async () => {
+    if (scanner && scanning) {
+      try { await scanner.stop(); } catch {}
+      scanning = false;
+    }
+    startButton.disabled = false;
+    stopButton.disabled = true;
+  });
+  stopButton.disabled = true;
+}
+
 async function loadDashboard() {
   const root = $('#dashboard-content'); if (!root || !requireFirebase()) return;
   root.innerHTML='<div class="skeleton-block dashboard-skeleton"></div><div class="skeleton-lines"><i></i><i></i><i></i></div>';
@@ -63,7 +157,8 @@ async function loadDashboard() {
     const organizer = profile.role === 'organizer' || profile.role === 'admin';
     const q = organizer ? query(collection(db,'events'),where('organizerUid','==',user.uid),orderBy('createdAt','desc')) : query(collection(db,'tickets'),where('ownerUid','==',user.uid),orderBy('createdAt','desc'));
     const snap=await getDocs(q),records=snap.docs.map(d=>({id:d.id,...d.data()}));
-    root.innerHTML = `<div class="account-layout"><aside class="account-sidebar"><p class="eyebrow">MY ACCOUNT</p><a class="account-link active" href="dashboard.html">${organizer?'Overview':'My tickets'}</a>${organizer?'<a class="account-link" href="sell.html">Create event</a><a class="account-link" href="scan.html">Check-in desk</a>':''}<a class="account-link" href="profile.html">Profile settings</a><a class="account-link" href="events.html">Browse events</a></aside><section class="account-main"><div class="dashboard-heading"><div><p class="eyebrow">${organizer?'ORGANIZER WORKSPACE':'YOUR TICKETS'}</p><h1>${organizer?'Dashboard':'My tickets'}</h1><p class="muted">Welcome back, ${escapeHtml(profile.name||user.email)}.</p></div>${organizer?'<a class="button" href="sell.html">Create event ↗</a>':'<a class="button" href="events.html">Browse events ↗</a>'}</div>${organizer?`<div class="stats-grid"><div class="stat-card"><span>PUBLISHED EVENTS</span><strong>${records.filter(e=>e.status==='published').length}</strong></div><div class="stat-card"><span>TICKETS SOLD</span><strong>${records.reduce((n,e)=>n+Number(e.ticketsSold||0),0)}</strong></div></div><div class="dashboard-list"><div class="list-heading"><h2>Your events</h2><a href="sell.html">+ New event</a></div>${records.length?records.map(e=>`<div class="dashboard-row"><a class="row-main" href="event.html?id=${encodeURIComponent(e.id)}"><strong>${escapeHtml(e.title)}</strong><small>${dateLabel(e.date)} · ${escapeHtml(e.status||'draft')}</small></a><span class="row-actions"><a href="manage-event.html?id=${encodeURIComponent(e.id)}">Edit</a><a href="event.html?id=${encodeURIComponent(e.id)}">View</a><button type="button" data-cancel-event="${escapeHtml(e.id)}">Cancel</button></span></div>`).join(''):'<p class="muted">No events yet. Create your first event to get started.</p>'}</div><div class="dashboard-list" style="margin-top:34px"><h2>Recent attendees</h2>${(await (await import('./firebase.js')).apiRequest('organizer-tickets')).map(t=>`<div class="dashboard-row"><span><strong>${escapeHtml(t.ownerName||t.ownerEmail)}</strong><small>${escapeHtml(t.eventTitle)} · ${escapeHtml(t.ticketTypeName)}</small></span><span>${t.checkedIn?'Checked in':'Not checked in'}</span></div>`).join('')||'<p class="muted">No ticket sales yet.</p>'}</div>`:`<div class="dashboard-list"><h2>Upcoming and past tickets</h2>${records.length?records.map(t=>`<a class="dashboard-row" href="ticket.html?id=${encodeURIComponent(t.id)}"><span><strong>${escapeHtml(t.eventTitle)}</strong><small>${dateLabel(t.eventDate)} · ${escapeHtml(t.ticketTypeName)}</small></span><span>${t.checkedIn?'Checked in':'View ticket ↗'}</span></a>`).join(''):'<p class="muted">You have no tickets yet. <a href="events.html">Explore events ↗</a></p>'}</div>`}</section></div>`;
+    root.innerHTML = `<div class="account-layout"><aside class="account-sidebar"><p class="eyebrow">MY ACCOUNT</p><a class="account-link active" href="dashboard.html">${organizer?'Overview':'My tickets'}</a>${organizer?'<a class="account-link" href="sell.html">Create event</a><a class="account-link" href="scan.html">Check-in desk</a>':''}<a class="account-link" href="profile.html">Profile settings</a><a class="account-link" href="events.html">Browse events</a></aside><section class="account-main"><div class="dashboard-heading"><div><p class="eyebrow">${organizer?'ORGANIZER WORKSPACE':'YOUR TICKETS'}</p><h1>${organizer?'Dashboard':'My tickets'}</h1><p class="muted">Welcome back, ${escapeHtml(profile.name||user.email)}.</p><p class="account-session-line">Signed in as <strong>${escapeHtml(user.email||'')}</strong> · ${organizer?'Organizer account':'Attendee account'}</p></div>${organizer?'<a class="button" href="sell.html">Create event ↗</a>':'<a class="button" href="events.html">Browse events ↗</a>'}</div>${organizer?`<div class="stats-grid"><div class="stat-card"><span>PUBLISHED EVENTS</span><strong>${records.filter(e=>e.status==='published').length}</strong></div><div class="stat-card"><span>TICKETS SOLD</span><strong>${records.reduce((n,e)=>n+Number(e.ticketsSold||0),0)}</strong></div></div><div class="dashboard-list"><div class="list-heading"><h2>Your events</h2><a href="sell.html">+ New event</a></div>${records.length?records.map(e=>`<div class="dashboard-row"><a class="row-main" href="event.html?id=${encodeURIComponent(e.id)}"><strong>${escapeHtml(e.title)}</strong><small>${dateLabel(e.date)} · ${escapeHtml(e.status||'draft')}</small></a><span class="row-actions"><a href="manage-event.html?id=${encodeURIComponent(e.id)}">Edit</a><a href="event.html?id=${encodeURIComponent(e.id)}">View</a><button type="button" data-cancel-event="${escapeHtml(e.id)}">Cancel</button></span></div>`).join(''):'<p class="muted">No events yet. Create your first event to get started.</p>'}</div><section class="dashboard-checkin-panel"><div><p class="eyebrow">EVENT ENTRY</p><h2>Ticket check-in</h2><p class="muted">Scan an attendee’s current QR code or enter their permanent 12-character entry code. Each ticket can only be checked in once.</p></div><div id="dashboard-qr-reader" class="dashboard-qr-reader"></div><div class="dashboard-checkin-actions"><button class="button" id="dashboard-start-scan" type="button">Scan QR code</button><button class="button button-secondary" id="dashboard-stop-scan" type="button">Stop camera</button></div><form id="dashboard-checkin-form" class="dashboard-checkin-form"><label>Or enter the ticket code<input class="field" id="dashboard-entry-code" maxlength="12" autocomplete="off" placeholder="12-character entry code" required></label><button class="button" type="submit">Verify & check in ↗</button></form><div id="dashboard-checkin-result" aria-live="polite"></div><p class="muted tiny">Camera scanning requires HTTPS and permission to use the device camera.</p></section><div class="dashboard-list" style="margin-top:34px"><h2>Recent attendees</h2>${(await (await import('./firebase.js')).apiRequest('organizer-tickets')).map(t=>`<div class="dashboard-row"><span><strong>${escapeHtml(t.ownerName||t.ownerEmail)}</strong><small>${escapeHtml(t.eventTitle)} · ${escapeHtml(t.ticketTypeName)}</small></span><span>${t.checkedIn?'Checked in':'Not checked in'}</span></div>`).join('')||'<p class="muted">No ticket sales yet.</p>'}</div>`:`<div class="dashboard-list"><h2>Upcoming and past tickets</h2>${records.length?records.map(t=>`<a class="dashboard-row" href="ticket.html?id=${encodeURIComponent(t.id)}"><span><strong>${escapeHtml(t.eventTitle)}</strong><small>${dateLabel(t.eventDate)} · ${escapeHtml(t.ticketTypeName)}</small></span><span>${t.checkedIn?'Checked in':'View ticket ↗'}</span></a>`).join(''):'<p class="muted">You have no tickets yet. <a href="events.html">Explore events ↗</a></p>'}</div>`}</section></div>`;
+    if (organizer) setupDashboardCheckin(root);
     root.querySelectorAll('[data-cancel-event]').forEach(btn=>btn.addEventListener('click',async()=>{if(!confirm('Cancel this event? It will no longer appear in public listings.'))return;try{const {apiRequest}=await import('./firebase.js');await apiRequest('event-delete',{eventId:btn.dataset.cancelEvent});toast('Event cancelled.');location.reload();}catch(err){toast(err.message,'error');}}));
   } catch(err){root.innerHTML=`<div class="empty-state"><h2>Dashboard unavailable</h2><p>${escapeHtml(err.message)}</p></div>`;}
 }
@@ -265,7 +360,7 @@ async function handleCreateEvent() {
   $$('.remove-tier').forEach(b => b.addEventListener('click', () => b.closest('.ticket-tier').remove()));
 }
 
-async function loadManageEvent(){const form=$('#manage-event-form');if(!form||!requireFirebase())return;const user=await authReady;if(!user){location.href='login.html';return;}const profile=await getCurrentProfile();if(!['organizer','admin'].includes(profile?.role)){location.href='dashboard.html';return;}const id=new URLSearchParams(location.search).get('id');try{const snap=await getDoc(doc(db,'events',id));if(!snap.exists()||snap.data().organizerUid!==user.uid)throw new Error('Event not found or you do not have access.');const e=snap.data();for(const key of ['title','category','date','time','city','venue','description'])if(form.elements[key])form.elements[key].value=e[key]||'';form.addEventListener('submit',async ev=>{ev.preventDefault();const btn=$('button[type="submit"]',form);btn.disabled=true;try{const data=Object.fromEntries(['title','category','date','time','city','venue','description'].map(k=>[k,form.elements[k].value.trim()]));const {apiRequest}=await import('./firebase.js');await apiRequest('event-update',{eventId:id,data});toast('Event updated.');location.href='dashboard.html';}catch(err){toast(err.message,'error');btn.disabled=false;}});}catch(err){form.innerHTML=`<div class="empty-state"><h2>Cannot manage event</h2><p>${escapeHtml(err.message)}</p><a href="dashboard.html">Back to dashboard</a></div>`;}}
+async function loadManageEvent(){const form=$('#manage-event-form');if(!form||!requireFirebase())return;const user=await authReady;if(!user){location.href='login.html';return;}const profile=await getCurrentProfile();if(!['organizer','admin'].includes(profile?.role)){location.href='dashboard.html';return;}const id=new URLSearchParams(location.search).get('id');try{const snap=await getDoc(doc(db,'events',id));if(!snap.exists()||snap.data().organizerUid!==user.uid)throw new Error('Event not found or you do not have access.');const e=snap.data();const editUsage=$('#event-edit-usage');if(editUsage)editUsage.textContent=`${Math.max(0,3-Number(e.editCount||0))} of 3 edits remaining.`;for(const key of ['title','category','date','time','city','venue','description'])if(form.elements[key])form.elements[key].value=e[key]||'';form.addEventListener('submit',async ev=>{ev.preventDefault();const btn=$('button[type="submit"]',form);btn.disabled=true;try{const data=Object.fromEntries(['title','category','date','time','city','venue','description'].map(k=>[k,form.elements[k].value.trim()]));const {apiRequest}=await import('./firebase.js');await apiRequest('event-update',{eventId:id,data});toast('Event updated.');location.href='dashboard.html';}catch(err){toast(err.message,'error');btn.disabled=false;}});}catch(err){form.innerHTML=`<div class="empty-state"><h2>Cannot manage event</h2><p>${escapeHtml(err.message)}</p><a href="dashboard.html">Back to dashboard</a></div>`;}}
 
 async function handleCheckin() {
   const form = $('#checkin-form'); if (!form || !requireFirebase()) return;
@@ -287,9 +382,27 @@ function setupSearch() {
   [search,category,city].filter(Boolean).forEach(el => el.addEventListener('input', apply));
 }
 
-onAuthStateChanged(auth, user => {
+onAuthStateChanged(auth, async user => {
+  // Make the current account state obvious on every app page.
+  const nav = $('.app-nav');
+  if (nav) {
+    const base = location.pathname.includes('/html/') ? '' : 'html/';
+    if (user) {
+      let profile = null;
+      try { profile = await getCurrentProfile(); } catch (err) { console.warn('Could not load account profile for navigation:', err); }
+      const displayName = profile?.name || user.displayName || user.email || 'Signed-in user';
+      const roleLabel = profile?.role === 'organizer' || profile?.role === 'admin' ? 'Organizer' : 'Attendee';
+      nav.innerHTML = `<span class="account-identity"><span class="account-state-dot"></span><span><strong>${escapeHtml(displayName)}</strong><small>${roleLabel} · Signed in</small></span></span><a href="${base}dashboard.html">Dashboard</a><a href="${base}profile.html">Profile</a><a href="#" data-action="logout">Sign out</a>`;
+    } else {
+      nav.innerHTML = `<span class="account-identity account-identity-out"><span class="account-state-dot"></span><span><strong>Not signed in</strong><small>Browsing as a guest</small></span></span><a href="${base}login.html">Sign in</a><a class="nav-cta" href="${base}signup.html">Create account</a>`;
+    }
+  }
   $$('[data-auth="user"]').forEach(el => el.textContent = user?.displayName || user?.email || 'Account');
-  $$('[data-action="logout"]').forEach(el => el.addEventListener('click', async ev => { ev.preventDefault(); await signOut(auth); location.href = '../index.html'; }));
+  $$('[data-action="logout"]').forEach(el => {
+    if (el.dataset.logoutBound) return;
+    el.dataset.logoutBound = 'true';
+    el.addEventListener('click', async ev => { ev.preventDefault(); try { await signOut(auth); location.href = '../index.html'; } catch (err) { toast(err.message || 'Could not sign out.', 'error'); } });
+  });
 });
 
 if ($('#events-grid')) { loadEvents().then(setupSearch); }

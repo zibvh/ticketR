@@ -42,35 +42,5 @@ Paid ticket checkout is initialized by the Netlify function using `PAYSTACK_SECR
 Existing Firebase users and data are not automatically migrated. Test with Paystack test mode and test accounts before using live payments.
 
 
-## Ticket delivery and live entry codes
-Set these additional Netlify environment variables before enabling ticket purchases:
-- `RESEND_API_KEY` — Resend API key for sending attendee ticket emails.
-- `TICKETR_FROM_EMAIL` — a sender address verified in Resend, for example `tickets@yourdomain.com`.
-
-Each attendee email receives an individual ticket link. The ticket page rotates its QR and 12-character manual entry code every 30 seconds. The organizer check-in desk accepts only the current live code and marks a ticket checked-in after one successful use. Ticket emails require a verified sender domain in Resend.
-
-Purchases collect a name and email for every attendee. “Buy for myself” starts with one attendee; “Buy for others” allows adding attendees up to the available quantity for the selected ticket type. Paid purchases are verified server-side with Paystack before individual tickets are issued.
-
-
 ### Email delivery is optional
 Ticket creation and checkout do not depend on Resend or any email API. If `RESEND_API_KEY` / `TICKETR_FROM_EMAIL` are missing or email delivery fails, ticketR still issues the tickets and immediately displays them in the browser. Buyers can download each ticket as a PNG image, use the device share sheet (including WhatsApp where installed), or share via WhatsApp/email links. Each attendee receives an individual ticket.
-
-
-## Ticket collection and recovery
-- After purchase, the ticket page presents every ticket issued in that purchase as a vertically scrollable collection.
-- Each ticket has individual image download, WhatsApp, email and native share actions.
-- The collection can be downloaded as a ZIP of individual ticket PNGs.
-- Ticket records remain stored server-side; the purchaser can return through their ticketR account. Private attendee access links contain a random secret and should be treated like credentials.
-- QR payloads refresh independently without replacing the page or resetting scroll. The permanent entry code remains unchanged until check-in.
-- Browser back/forward navigation and session scroll restoration are supported. Users should still save their ticket files or links.
-- Email delivery is optional and does not determine whether a ticket is issued.
-
-
-## Brand and social metadata
-- Added ticketR SVG logo and favicon under public/assets.
-- Added Open Graph and Twitter large-image metadata to public HTML pages, using the ticketR social image.
-- Public event discovery remains browsable without an account; checkout requires sign-in before ticket reservation/payment. Purchases are associated with the buyer's account.
-
-
-## Official ticketR logo
-The supplied ticketR logo artwork is used for the site header, favicon, Apple touch icon, and social preview. The source artwork is stored at `public/assets/ticketR-social.png`; the tightly cropped header/favicon version is `public/assets/ticketR-logo.png`.
