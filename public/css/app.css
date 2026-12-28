@@ -82,3 +82,61 @@ body{background:radial-gradient(ellipse at 82% -15%,rgba(255,81,63,.10),transpar
 
 /* Parent company attribution */
 .brand-credit{color:var(--muted);font-size:.72rem;letter-spacing:.02em}.brand-credit strong{color:var(--text);font-weight:600}
+
+/* ticketR — event culture visual system */
+:root{--background:#11110f;--surface:#1b1a17;--surface-2:#24221e;--text:#f5f0e7;--muted:#aaa69c;--line:#3b372f;--accent:#ff5a45;--green:#d9ff62;--danger:#ff8178}
+body{background:radial-gradient(ellipse at 85% -18%,rgba(255,90,69,.12),transparent 35%),var(--background);font-family:'DM Sans',sans-serif}
+.shell{width:min(1240px,calc(100% - 96px))}
+.app-header{height:86px;border-bottom-color:var(--line)}
+.app-header .logo{font:700 1.7rem 'Space Grotesk',sans-serif;letter-spacing:-.105em}
+.app-nav{gap:clamp(15px,2.5vw,34px);font-weight:700;color:#d2cec5}
+.app-nav .nav-cta{background:var(--green);border:0;border-radius:3px;color:#171811;padding:12px 16px}
+.app-nav .nav-cta:hover{background:#e7ff9b;color:#171811}
+.page{padding:clamp(48px,7vw,88px) 0 100px}
+.page-heading{margin-bottom:38px}
+.page-heading h1{font:700 clamp(3.2rem,8vw,6.8rem)/.88 'Space Grotesk',sans-serif;letter-spacing:-.1em}
+h1,h2,h3{font-family:'Space Grotesk',sans-serif}
+.eyebrow,.mono,.section-number{color:var(--green);font-family:'Space Mono',monospace}
+.lead{font-size:1.02rem;line-height:1.7;max-width:620px}
+.button{border-radius:3px;background:var(--accent);font-weight:800}
+.button:hover{background:#ff806e}
+.button-secondary{background:transparent;border:1px solid #5a554a;color:var(--text)}
+.toolbar{padding:12px;background:#191815;border:1px solid #39362f;border-radius:5px;gap:10px}
+.field{min-height:50px;padding:0 15px;border:1px solid #454036;border-radius:3px;background:#23211d;color:var(--text)}
+.field:focus{border-color:var(--green);box-shadow:0 0 0 3px #d9ff621c}
+.field::placeholder{color:#898478}
+.events-grid{grid-template-columns:repeat(3,minmax(0,1fr));gap:20px}
+.event-card{overflow:hidden;border:1px solid #353128;border-radius:5px;background:#1b1a17;box-shadow:none;transition:transform .22s,border-color .22s}
+.event-card:hover{transform:translateY(-5px);border-color:var(--accent);box-shadow:0 16px 35px #0005}
+.event-card-image{height:clamp(180px,21vw,260px);background-color:#28251f}
+.event-card-image:after{content:'ticketR';font:700 .8rem 'Space Grotesk',sans-serif;letter-spacing:-.06em;opacity:.9}
+.event-card-image>span{background:var(--green);color:#171811;border-radius:2px;font:700 .6rem 'Space Mono',monospace}
+.event-card-body{padding:18px}
+.event-card h3{font-size:1.4rem;font-weight:700;letter-spacing:-.06em}
+.event-card-bottom{border-top-color:#3b372f}
+.event-card-bottom span{color:var(--green)}
+.empty-state{padding:40px 26px;border:1px dashed #5a554a;border-radius:5px;background:#191815}
+.detail-cover{border:0;border-radius:5px;height:clamp(250px,38vw,460px)}
+.detail-layout{grid-template-columns:minmax(0,1fr) minmax(270px,350px);gap:clamp(28px,6vw,76px)}
+.ticket-box{border:1px solid #494337;border-radius:5px;background:#1d1b17;box-shadow:10px 10px 0 #080807;position:sticky;top:20px}
+.ticket-option{border-radius:3px}.ticket-option:has(input:checked){border-color:var(--green);background:#d9ff620c}
+.auth-wrap{padding:clamp(24px,4vw,42px);background:#1a1916;border:1px solid #3b372f;border-radius:5px;box-shadow:12px 12px 0 #080807}
+.auth-wrap h1{font:700 clamp(3rem,7vw,4.5rem)/.9 'Space Grotesk',sans-serif;letter-spacing:-.1em}
+.auth-form label,.form-stack label,.profile-form label{color:#c7c1b6;font-weight:600}
+.google-button{border-radius:3px;background:#f5f0e7;color:#191713}
+.google-button:hover{background:var(--green)}
+.auth-divider{font-family:'Space Mono',monospace}
+.form-note a,.legal-section a{color:var(--green)}
+.role-choice{border-radius:4px;background:#211f1b}.role-choice:has(input:checked){border-color:var(--green);background:#d9ff620c}
+.account-layout{grid-template-columns:220px minmax(0,1fr);gap:48px}
+.account-sidebar{border-color:#403b32}.account-link{border-radius:3px}.account-link:hover,.account-link.active{background:#24221d;border-left-color:var(--green)}
+.stat-card{border-radius:4px;background:#201e19;border:1px solid #3d382f}
+.dashboard-list,.dashboard-row{border-color:#3b372f}
+.gate{border:1px solid #494337;border-radius:5px;background:#1b1a17}
+.notice{border-radius:3px}
+.app-footer{border-color:var(--line);gap:20px;flex-wrap:wrap;padding:25px 0;font-size:.76rem}
+.app-footer .logo{font-family:'Space Grotesk',sans-serif}
+.app-footer .brand-credit{margin-left:auto}
+@media(max-width:900px){.shell{width:calc(100% - 52px)}.events-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.detail-layout{grid-template-columns:minmax(0,1fr) minmax(250px,310px);gap:25px}}
+@media(max-width:680px){.shell{width:calc(100% - 36px)}.app-header{height:auto;min-height:76px;padding:16px 0;gap:14px;align-items:center}.app-nav{gap:11px;font-size:.74rem;flex-wrap:wrap;justify-content:flex-end}.app-nav .nav-cta{padding:10px 11px}.page{padding:46px 0 70px}.page-heading{align-items:flex-start;flex-direction:column;gap:14px}.page-heading h1{font-size:clamp(3.1rem,13vw,5rem)}.toolbar{grid-template-columns:1fr 1fr}.toolbar .search-field{grid-column:1/-1}.events-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}.event-card-image{height:160px}.event-card-body{padding:13px}.event-card h3{font-size:1.12rem}.detail-layout{grid-template-columns:1fr}.ticket-box{position:static;box-shadow:6px 6px 0 #080807}.detail-cover{height:240px}.account-layout{grid-template-columns:1fr;gap:24px}.account-sidebar{position:static;display:flex;flex-wrap:wrap;gap:4px;padding:0 0 12px;border-right:0;border-bottom:1px solid var(--line)}.account-sidebar .eyebrow{width:100%}.account-link{padding:9px 10px}.app-footer{gap:13px 18px}.app-footer .brand-credit{margin-left:0}}
+@media(max-width:420px){.app-nav{gap:8px;font-size:.69rem}.app-nav a:nth-child(2){display:none}.events-grid{grid-template-columns:1fr}.event-card-image{height:205px}.toolbar{grid-template-columns:1fr}.toolbar .search-field{grid-column:auto}.auth-wrap{padding:22px 18px;box-shadow:7px 7px 0 #080807}.stats-grid{grid-template-columns:1fr 1fr}.app-footer .brand-credit{flex-basis:100%}}

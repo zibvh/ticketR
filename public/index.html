@@ -1,85 +1,74 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="en">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <meta name="theme-color" content="#111110">
-    <meta name="description" content="Create an event, set up tickets, and share the link with ticketR.">
-    <title>ticketR — Tickets for your events</title>
-    <link rel="preconnect" href="https://fonts.googleapis.com">
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=DM+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
-    <link rel="stylesheet" href="css/index.css">
-    <link rel="stylesheet" href="css/app.css">
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#11110f">
+  <meta name="description" content="Find your people. Find your event. Get your ticket on ticketR.">
+  <title>ticketR — What's happening?</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700;800&family=Space+Grotesk:wght@400;500;600;700&family=Space+Mono:wght@400;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="css/index.css">
+  <link rel="stylesheet" href="css/app.css">
 </head>
-<body>
-    <header class="site-header">
-        <a class="logo" href="index.html" aria-label="ticketR home">ticket<span>R</span></a>
-        <nav class="navigation" aria-label="Main navigation">
-            <a href="html/events.html">Events</a>
-            <a href="html/pricing.html">Pricing</a>
-            <a href="html/terms.html">Terms</a>
-            <a href="html/privacy.html">Privacy</a>
-            <a class="nav-cta" href="html/login.html?intent=organizer">Sell tickets <span aria-hidden="true">↗</span></a>
-        </nav>
-    </header>
+<body class="home-page">
+  <header class="site-header">
+    <a class="logo" href="index.html" aria-label="ticketR home">ticket<span>R</span><i>.</i></a>
+    <nav class="navigation" aria-label="Main navigation">
+      <a href="html/events.html">Explore</a>
+      <a href="html/pricing.html">For organisers</a>
+      <a href="html/login.html">My tickets</a>
+      <a class="nav-cta" href="html/login.html?intent=organizer">Host an event <span aria-hidden="true">↗</span></a>
+    </nav>
+  </header>
 
-    <main>
-        <section class="hero">
-            <div class="hero-copy">
-                <h1>Find your next thing.<br><span>Then get in.</span></h1>
-                <p class="intro">Big nights, new ideas, live shows, good people. Find events worth leaving the house for — or put your own on.</p>
-                <a class="button" href="html/events.html">Explore events <span aria-hidden="true">↗</span></a>
-            </div>
-            <aside class="quick-start" aria-label="How ticketR works">
-                <p class="quick-start-heading">GOT SOMETHING PLANNED?</p>
-                <ol>
-                    <li><span>01</span> Find your event</li>
-                    <li><span>02</span> Get your ticket</li>
-                    <li><span>03</span> Show up</li>
-                </ol>
-                <a href="#how-it-works">A little more detail <span aria-hidden="true">↓</span></a>
-            </aside>
-            <span class="hero-index" aria-hidden="true">T—01</span>
-        </section>
+  <main>
+    <section class="hero">
+      <div class="hero-copy">
+        <p class="hero-kicker"><span class="live-dot"></span> YOUR CITY. YOUR PEOPLE. YOUR PLANS.</p>
+        <h1>Life's better<br>when you're <em>there.</em></h1>
+        <p class="intro">The gig. The party. The link-up. The big idea. Find something worth stepping out for — and get straight to it.</p>
+        <div class="hero-actions">
+          <a class="button" href="html/events.html">Find your next event <span aria-hidden="true">↗</span></a>
+          <a class="text-link" href="html/login.html?intent=organizer">I'm hosting something <span aria-hidden="true">↗</span></a>
+        </div>
+        <div class="hero-social-proof"><span class="proof-dots"><i></i><i></i><i></i></span><span>Good plans start here.</span></div>
+      </div>
+      <div class="hero-art" aria-label="Illustration of a live event ticket">
+        <div class="art-sticker sticker-top">MAKE<br>MEMORIES <span>✳</span></div>
+        <div class="hero-ticket">
+          <div class="ticket-topline"><span>ticketR PRESENTS</span><span>NO. 001</span></div>
+          <div class="ticket-graphic"><span class="graphic-star">✳</span><span class="graphic-word">GO<br>OUT<span>.</span></span><span class="graphic-orbit orbit-one"></span><span class="graphic-orbit orbit-two"></span></div>
+          <div class="ticket-details"><div><small>THE PLAN</small><strong>Something good.</strong></div><div><small>THE VIBE</small><strong>Unforgettable.</strong></div></div>
+          <div class="ticket-bottom"><span>YOU HAD TO BE THERE.</span><span>↗ ↗ ↗</span></div>
+        </div>
+        <div class="art-sticker sticker-bottom">DON'T<br>JUST HEAR<br>ABOUT IT.</div>
+        <span class="art-spark spark-one">✳</span><span class="art-spark spark-two">✦</span>
+      </div>
+      <span class="hero-side-note">SCROLL A LITTLE. FIND A LOT. ↓</span>
+    </section>
 
-        <section class="how-it-works" id="how-it-works">
-            <div class="section-topline">
-                <p class="eyebrow">FROM THE FRONT ROW TO THE FRONT DESK</p>
-                <p class="section-number">01 — 03</p>
-            </div>
-            <h2>There's always<br>something happening.</h2>
-            <div class="steps-list">
-                <article class="step">
-                    <span class="step-number">01</span>
-                    <h3>Find your people</h3>
-                    <p>Discover concerts, parties, festivals, workshops and more.</p>
-                </article>
-                <article class="step">
-                    <span class="step-number">02</span>
-                    <h3>Pick your moment</h3>
-                    <p>Choose the event, grab your ticket and make a plan.</p>
-                </article>
-                <article class="step">
-                    <span class="step-number">03</span>
-                    <h3>Make it happen</h3>
-                    <p>Going out or putting an event on? You're in the right place.</p>
-                </article>
-            </div>
-        </section>
+    <section class="ticker-strip" aria-label="Event categories"><div class="ticker-track"><span>LIVE MUSIC <b>✳</b></span><span>GOOD PEOPLE <b>✳</b></span><span>LATE NIGHTS <b>✳</b></span><span>BIG IDEAS <b>✳</b></span><span>FESTIVALS <b>✳</b></span><span>LIVE MUSIC <b>✳</b></span><span>GOOD PEOPLE <b>✳</b></span><span>LATE NIGHTS <b>✳</b></span></div></section>
 
-        <section class="last-word">
-            <p class="eyebrow">YOUR CROWD IS OUT THERE</p>
-            <h2>Got something worth bringing people together for?</h2>
-            <a class="button" href="html/login.html?intent=organizer">Put your event on <span aria-hidden="true">↗</span></a>
-        </section>
-    </main>
+    <section class="home-discover" id="discover">
+      <div class="discover-heading"><div><p class="eyebrow">THE WORLD IS NOT ON PAUSE</p><h2>What's your<br><em>kind of outside?</em></h2></div><a class="round-link" href="html/events.html" aria-label="Explore all events">↗</a></div>
+      <div class="category-grid">
+        <a class="category-tile tile-music" href="html/events.html?category=Music"><span class="tile-number">01 / TURN IT UP</span><strong>Live<br>music<span>↗</span></strong><span class="tile-foot">SING IT. FEEL IT.</span></a>
+        <a class="category-tile tile-night" href="html/events.html?category=Nightlife"><span class="tile-number">02 / AFTER HOURS</span><strong>Night<br>moves<span>↗</span></strong><span class="tile-foot">THE NIGHT IS YOUNG.</span></a>
+        <a class="category-tile tile-ideas" href="html/events.html?category=Conference"><span class="tile-number">03 / BIG BRAIN ENERGY</span><strong>Ideas &<br>people<span>↗</span></strong><span class="tile-foot">MEET. LEARN. LEVEL UP.</span></a>
+        <a class="category-tile tile-more" href="html/events.html"><span class="tile-number">04 / AND EVERYTHING ELSE</span><strong>Find your<br>thing<span>↗</span></strong><span class="tile-foot">THERE'S MORE OUT THERE.</span></a>
+      </div>
+    </section>
 
-    <footer class="site-footer">
-        <a class="logo" href="index.html" aria-label="ticketR home">ticket<span>R</span></a>
-        <span>Tickets for your events.</span>
-        <div><a href="html/events.html">Events</a>
-            <a href="html/pricing.html">Pricing</a><a href="html/terms.html">Terms</a><a href="html/privacy.html">Privacy</a></div>
-    <span class="brand-credit">A <strong>Creovah</strong> product</span></footer>
+    <section class="home-host">
+      <div class="host-mark">FOR THE<br>DOERS<span>✳</span></div>
+      <div class="host-copy"><p class="eyebrow">GOT A CROWD TO BRING TOGETHER?</p><h2>Make the plan.<br><em>We'll get them in.</em></h2><p>From a 30-person creative meetup to a sold-out show. Set up your event, put your tickets out there and manage your guests in one place.</p><a class="button button-light" href="html/login.html?intent=organizer">Bring your event to life <span>↗</span></a></div>
+    </section>
+
+    <section class="home-last"><p class="eyebrow">LESS SCROLLING. MORE STORIES.</p><h2>Your next<br>“you had to be there”<br><em>starts here.</em></h2><a href="html/events.html" class="last-link">See what's happening <span>↗</span></a></section>
+  </main>
+
+  <footer class="site-footer"><a class="logo" href="index.html">ticket<span>R</span><i>.</i></a><span class="footer-line">Find your people. Find your event.</span><div><a href="html/events.html">Explore</a><a href="html/pricing.html">Organisers</a><a href="html/terms.html">Terms</a><a href="html/privacy.html">Privacy</a></div><span class="brand-credit">A <strong>Creovah</strong> product</span></footer>
 </body>
 </html>
