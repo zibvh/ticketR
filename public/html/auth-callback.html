@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="theme-color" content="#111110">
+  <title>Signing you in — ticketR</title>
+  <link rel="stylesheet" href="../css/app.css">
+</head>
+<body>
+  <header class="app-header shell"><a class="logo" href="../index.html">ticket<span>R</span></a></header>
+  <main class="shell page">
+    <div class="auth-wrap">
+      <p class="eyebrow">GOOGLE SIGN-IN</p>
+      <h1>Finishing up.</h1>
+      <p class="lead" id="auth-status">Verifying your account…</p>
+    </div>
+  </main>
+  <script type="module">
+    import { auth, onAuthStateChanged, getExistingProfile } from '../js/firebase.js';
+
+    const status = document.querySelector('#auth-status');
+    try {
+      const user = await new Promise(resolve => {
+        const unsubscribe = onAuthStateChanged(auth, currentUser => {
+          unsubscribe();
+          resolve(currentUser);
+        });
+      });
+      if (!user) throw new Error('Google sign-in did not complete. Please try again.');
+
+      const profile = await getExistingProfile();
+      if (!profile) {
+        location.replace('onboarding.html');
+      } else {
+        const returnTo = sessionStorage.getItem('ticketR_return');
+        if (returnTo) sessionStorage.removeItem('ticketR_return');
+        location.replace(returnTo || 'dashboard.html');
+      }
+    } catch (error) {
+      console.error('Google OAuth callback failed:', error);
+      status.textContent = error.message || 'Could not finish signing in. Please try again.';
+      const link = document.createElement('a');
+      link.href = 'login.html';
+      link.className = 'button';
+      link.textContent = 'Back to sign in';
+      status.insertAdjacentElement('afterend', link);
+    }
+  </script>
+</body>
+</html>

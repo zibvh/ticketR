@@ -131,18 +131,10 @@ async function handleAuth() {
     googleButton.disabled = true;
     googleButton.textContent = 'Connecting to Google…';
     try {
-      const { GoogleAuthProvider, signInWithPopup } = await import('./firebase.js');
-      const credential = await signInWithPopup(auth, new GoogleAuthProvider());
-      const user = credential.user;
-      const profileSnap = await getDoc(doc(db, 'users', user.uid));
-      const exists = profileSnap.exists();
-      if (!exists) {
-        location.href = 'onboarding.html';
-        return;
-      }
-      const returnTo = sessionStorage.getItem('ticketR_return');
-      if (returnTo) sessionStorage.removeItem('ticketR_return');
-      location.href = returnTo || 'dashboard.html';
+      const { signInWithPopup } = await import('./firebase.js');
+      // Supabase OAuth navigates away to Google and returns through auth-callback.html.
+      // It does not return a Firebase-style credential.user object here.
+      await signInWithPopup();
     } catch (err) {
       console.error('Google sign-in failed:', err);
       let message = err.message || 'Google sign-in failed.';
