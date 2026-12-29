@@ -49,6 +49,10 @@ function serveStatic(req, res, url) {
   try { pathname = decodeURIComponent(url.pathname); }
   catch { return send(res, 400, 'Bad request'); }
   if (pathname === '/') pathname = '/index.html';
+  if (pathname === '/html/privacy') {
+    res.writeHead(301, { Location: '/html/privacy.html' });
+    return res.end();
+  }
   const target = path.resolve(PUBLIC, `.${pathname}`);
   if (!target.startsWith(`${PUBLIC}${path.sep}`) && target !== PUBLIC) return send(res, 403, 'Forbidden');
   if (!existsSync(target) || !statSync(target).isFile()) {
