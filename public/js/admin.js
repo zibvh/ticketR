@@ -1,4 +1,4 @@
-import { auth, onAuthStateChanged, apiRequest } from './firebase.js';
+import { auth, onAuthStateChanged, apiRequest, signOut } from './firebase.js';
 
 const $ = s => document.querySelector(s);
 const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;' }[c]));
@@ -81,13 +81,17 @@ $('#admin-more').addEventListener('click', () => loadList(true));
 let started = false;
 onAuthStateChanged(auth, async user => {
   if (started) return;
-  if (!user) { location.href = 'login.html'; return; }
+  if (!user) { location.href = 'admin-login.html'; return; }
   started = true;
   try {
     await loadStats(); // the server refuses anyone who is not an admin
     $('#admin-status').classList.add('hidden'); $('#admin-panel').classList.remove('hidden');
     loadList();
-  } catch (err) { $('#admin-status').textContent = err.message; }
+  } catch (err) {
+    if (err.message === 'Admin access only.') location.replace('admin-login.html');
+    else $('#admin-status').textContent = err.message;
+  }
 });
 // onAuthStateChanged stays quiet for signed-out visitors if the session was read before we subscribed.
-setTimeout(() => { if (!started && !auth.currentUser) location.href = 'login.html'; }, 4000);
+setTimeout(() => { if (!started && !auth.currentUser) location.href = 'admin-login.html'; }, 4000);
+$('#admin-signout').addEventListener('click', async () => { await signOut({ scope: 'local' }); location.replace('admin-login.html'); });

@@ -57,7 +57,7 @@ Existing Firebase users and data are not automatically migrated. Test with Payst
 Ticket creation and checkout do not depend on Resend or any email API. If `RESEND_API_KEY` / `TICKETR_FROM_EMAIL` are missing or email delivery fails, ticketR still issues the tickets and immediately displays them in the browser. Buyers can download each ticket as a PNG image, use the device share sheet (including WhatsApp where installed), or share via WhatsApp/email links. Each attendee receives an individual ticket.
 
 ## Admin dashboard
-Open `/html/admin.html`. To make yourself an admin: in MongoDB Atlas, open the `ticketr` database, `users` collection, find your account and set `role` to `admin`. Sign up and finish onboarding first. Admin accounts cannot buy tickets.
+Sign in at `/html/admin-login.html` (Google, or email and password). Admins are turned away from the normal sign-in. To make yourself an admin: in MongoDB Atlas, open the `ticketr` database, `users` collection, find your account and set `role` to `admin`. Sign up and finish onboarding first. Admin accounts cannot buy tickets.
 
 Admins can see platform totals, cancel or restore events, switch users between attendee and organiser, and mark refunds as done. Refunds themselves are made in Paystack.
 

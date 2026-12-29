@@ -10,10 +10,10 @@ if(supabase){ supabase.auth.getSession().then(({data})=>{auth.currentUser=normal
 export function onAuthStateChanged(_auth,cb){authCallbacks.push(cb); if(auth.currentUser) queueMicrotask(()=>cb(auth.currentUser)); return ()=>authCallbacks=authCallbacks.filter(x=>x!==cb);}
 export async function createUserWithEmailAndPassword(_auth,email,password,name){const {data,error}=await supabase.auth.signUp({email,password,options:{data:{display_name:name,full_name:name},emailRedirectTo:new URL('/html/auth-callback.html',location.origin).href}});if(error)throw error;if(data.session)auth.currentUser=normalizeUser(data.session.user);return {user:data.session?auth.currentUser:null,needsConfirmation:!data.session};}
 export async function signInWithEmailAndPassword(_auth,email,password){const {data,error}=await supabase.auth.signInWithPassword({email,password});if(error)throw error;auth.currentUser=normalizeUser(data.user);return {user:auth.currentUser};}
-export async function signOut(){const {error}=await supabase.auth.signOut();if(error)throw error;auth.currentUser=null;}
+export async function signOut(options){const {error}=await supabase.auth.signOut(options);if(error)throw error;auth.currentUser=null;}
 export async function updateProfile(user,patch){if(patch.displayName){const {error}=await supabase.auth.updateUser({data:{...user.user_metadata,display_name:patch.displayName,full_name:patch.displayName}});if(error)throw error;user.user_metadata={...user.user_metadata,display_name:patch.displayName};}return user;}
 export const GoogleAuthProvider=class{};
-export async function signInWithPopup(){if(!supabase)throw new Error('Supabase is not configured.');const {error}=await supabase.auth.signInWithOAuth({provider:'google',options:{redirectTo:new URL('/html/auth-callback.html',location.origin).href}});if(error)throw error;}
+export async function signInWithPopup(options={}){if(options.admin)sessionStorage.setItem('ticketR_admin_login','1');else sessionStorage.removeItem('ticketR_admin_login');if(!supabase)throw new Error('Supabase is not configured.');const {error}=await supabase.auth.signInWithOAuth({provider:'google',options:{redirectTo:new URL('/html/auth-callback.html',location.origin).href}});if(error)throw error;}
 async function api(action,payload={}){const {data:{session}}=await supabase.auth.getSession();const r=await fetch('/.netlify/functions/api',{method:'POST',headers:{'Content-Type':'application/json',...(session?{Authorization:`Bearer ${session.access_token}`}:{})},body:JSON.stringify({action,...payload})});const j=await r.json();if(!r.ok&&['suspended','blocked','removed'].includes(j.code))accountNotice(j);if(!r.ok)throw new Error(j.error||'Request failed');return j.data;}
 function accountNotice({code,error}){
   if(document.querySelector('.account-notice'))return;
@@ -40,3 +40,15 @@ export const ref=()=>({}); export const uploadBytes=async()=>{throw Error('Use t
 export async function apiRequest(action,payload={}){return api(action,payload);}
 export async function updateAccountProfile(data){return api('profile-update',{data});}
 export async function verifyAndCheckIn(ticketId){return api('ticket-checkin',{ticketId});}
+
+// Admins must use admin-login.html. Returns true (and ends the session) if an admin came through the normal sign-in.
+export async function turnAwayAdmin(profile){
+  if(profile?.role!=='admin')return false;
+  await signOut({scope:'local'});
+  sessionStorage.removeItem('ticketR_return');
+  const box=document.createElement('div');box.className='word-alert';
+  box.innerHTML='<div role="alertdialog" aria-modal="true" aria-labelledby="admin-turned-away"><h2 id="admin-turned-away">really bro?☹️😏🫴</h2><button class="button" type="button">sorry daddy🥺😭🥹</button></div>';
+  document.body.append(box);
+  const leave=box.querySelector('button');leave.addEventListener('click',()=>location.replace('/index.html'));leave.focus();
+  return true;
+}

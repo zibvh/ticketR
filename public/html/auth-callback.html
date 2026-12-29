@@ -33,7 +33,7 @@
     </div>
   </main><footer class="app-footer shell"><span class="brand-credit">A <strong>Creovah</strong> product</span></footer>
   <script type="module">
-    import { auth, onAuthStateChanged, getExistingProfile } from '../js/firebase.js';
+    import { auth, onAuthStateChanged, getExistingProfile, turnAwayAdmin, signOut } from '../js/firebase.js';
 
     const status = document.querySelector('#auth-status');
     try {
@@ -45,9 +45,19 @@
       });
       if (!user) throw new Error('Google sign-in did not complete. Please try again.');
 
+      const viaAdmin = sessionStorage.getItem('ticketR_admin_login');
+      sessionStorage.removeItem('ticketR_admin_login');
       const profile = await getExistingProfile();
-      if (!profile) {
+      if (viaAdmin) {
+        if (profile?.role === 'admin') location.replace('admin.html');
+        else {
+          await signOut({ scope: 'local' });
+          location.replace('admin-login.html?denied=1');
+        }
+      } else if (!profile) {
         location.replace('onboarding.html');
+      } else if (await turnAwayAdmin(profile)) {
+        status.textContent = 'Signed out.';
       } else {
         const returnTo = sessionStorage.getItem('ticketR_return');
         if (returnTo) sessionStorage.removeItem('ticketR_return');

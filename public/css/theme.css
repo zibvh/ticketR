@@ -203,3 +203,19 @@ body.admin-page{background:#fff;color:#1a1a1a;font:14px/1.45 system-ui,-apple-sy
 /* Shown to suspended or blocked accounts */
 .account-notice{position:fixed;z-index:190;left:12px;right:12px;bottom:12px;max-width:520px;margin:auto;display:flex;gap:12px;align-items:center;background:#1c1d1f;border:1px solid #6b3a37;border-radius:8px;padding:14px;font-size:.88rem;line-height:1.5}
 .account-notice button{margin-left:auto;flex:0 0 auto;min-height:40px;padding:0 14px;border-radius:6px;border:1px solid #34373b;background:#222427;color:#fff;font-weight:700}
+
+.account-hero .add-event{margin:4px 0 16px}
+.admin-bar button{background:none;border:0;font:inherit;color:#1a1a1a;min-height:44px;padding:0;cursor:pointer}
+.admin-bar strong:only-child{margin-right:auto}
+.admin-login{display:grid;gap:6px;max-width:340px;margin:24px auto}
+.admin-login h1{font:600 1.3rem system-ui,sans-serif;margin-bottom:8px}
+.admin-login label{margin-top:8px}
+.admin-error{color:#b3261e;min-height:1.4em}
+.admin-page .admin-login .button{background:#1a1a1a;color:#fff;border-color:#1a1a1a}
+
+/* Google button, following Google's sign-in branding: white, grey outline, four-colour G */
+.google-button,.google-button:hover{width:100%;min-height:48px;display:flex;align-items:center;justify-content:center;gap:12px;background:#fff;color:#1f1f1f;border:1px solid #747775;border-radius:4px;font:500 15px Roboto,system-ui,sans-serif;transform:none;cursor:pointer}
+.google-button:hover{background:#f2f2f2}
+.google-mark{width:20px;height:20px;flex:0 0 20px}
+.admin-login .google-button{margin:0}
+.admin-or{text-align:center;color:#666;margin-top:8px}

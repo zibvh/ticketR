@@ -72,6 +72,7 @@ async function loadDashboard() {
   try {
     const profile = await getCurrentProfile();
     if (!profile) { location.href='onboarding.html'; return; }
+    if (profile.role === 'admin') { location.replace('admin.html'); return; }
     const organizer = profile.role === 'organizer' || profile.role === 'admin';
     const q = organizer ? query(collection(db,'events'),where('organizerUid','==',user.uid),orderBy('createdAt','desc')) : query(collection(db,'tickets'),where('ownerUid','==',user.uid),orderBy('createdAt','desc'));
     const snap=await getDocs(q),records=snap.docs.map(d=>({id:d.id,...d.data()}));
@@ -82,7 +83,6 @@ async function loadDashboard() {
         <a class="account-link active" href="dashboard.html">${organizer?'Overview':'My tickets'}</a>
         ${organizer?'<a class="account-link" href="scan.html">Check-in</a>':''}
         <a class="account-link" href="profile.html">Profile</a>
-        ${profile.role==='admin'?'<a class="account-link" href="admin.html">Admin</a>':''}
       </aside>
       <section class="account-main account-main-v2">
         <section class="account-hero ${organizer?'organizer-hero':'attendee-hero'}">
@@ -90,6 +90,7 @@ async function loadDashboard() {
             <p class="eyebrow">${organizer?'THE HOST STUDIO':'YOUR TICKETS. YOUR PLANS.'}</p>
             <h1>${organizer?'Make it happen.':`Good to have you back, ${escapeHtml(displayName)}.`}</h1>
             <p class="account-hero-sub">${organizer?'Your events, your crowd, your numbers. Everything you need to keep the day moving.':'Every ticket you collect lives here. Pick up where your plans left off.'}</p>
+            ${organizer?'<a class="button button-primary add-event" href="sell.html">+ Add event</a>':''}
             <div class="account-session-line"><span class="account-state-dot"></span><span>Signed in as <strong>${escapeHtml(user.email||'')}</strong><i>·</i>${organizer?'Organiser':'Attendee'} account</span></div>
           </div>
           <div class="account-hero-art" aria-hidden="true">
@@ -230,6 +231,7 @@ async function handleAuth() {
         location.href = 'onboarding.html';
         return;
       }
+      if (await (await import('./firebase.js')).turnAwayAdmin(profileSnap.data())) return;
       const returnTo = sessionStorage.getItem('ticketR_return');
       if (returnTo) sessionStorage.removeItem('ticketR_return');
       location.href = returnTo || 'dashboard.html';
@@ -261,7 +263,7 @@ async function handleAuth() {
       }
       toast(message, 'error');
       googleButton.disabled = false;
-      googleButton.innerHTML = '<span class="google-mark" aria-hidden="true">G</span> Continue with Google';
+      googleButton.innerHTML = '<img class="google-mark" src="https://www.gstatic.com/firebasejs/ui/2.0.0/images/auth/google.svg" alt="" width="20" height="20"> Continue with Google';
     }
   });
 }
