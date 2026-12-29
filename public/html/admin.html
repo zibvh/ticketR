@@ -20,6 +20,7 @@
 <h1 class="sr-only">Admin</h1>
 <dl class="admin-stats" id="admin-stats"></dl>
 <div class="admin-tabs" role="group" aria-label="Sections"><button type="button" data-tab="events" aria-pressed="true">Events</button><button type="button" data-tab="users" aria-pressed="false">Users</button><button type="button" data-tab="payments" aria-pressed="false">Payments</button></div>
+<select class="field hidden" id="admin-role" aria-label="Filter users"><option value="">All users</option><option value="organizer">Organisers</option><option value="attendee">Goers</option></select>
 <input class="field" id="admin-search" type="search" aria-label="Search">
 <ul id="admin-list" aria-live="polite"></ul>
 <button class="button button-secondary button-wide hidden" id="admin-more" type="button">Load more</button>

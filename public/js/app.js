@@ -76,6 +76,9 @@ async function loadDashboard() {
     const organizer = profile.role === 'organizer' || profile.role === 'admin';
     const q = organizer ? query(collection(db,'events'),where('organizerUid','==',user.uid),orderBy('createdAt','desc')) : query(collection(db,'tickets'),where('ownerUid','==',user.uid),orderBy('createdAt','desc'));
     const snap=await getDocs(q),records=snap.docs.map(d=>({id:d.id,...d.data()}));
+    let earnings=null;
+    if(organizer){try{const {apiRequest}=await import('./firebase.js');earnings=await apiRequest('organizer-earnings');}catch(err){console.error(err);}}
+    const earned=amount=>earnings?money(amount||0):'—';
     const displayName=profile.name||user.email?.split('@')[0]||'there';
     root.innerHTML = `<div class="account-layout account-layout-v2">
       <aside class="account-sidebar account-sidebar-v2">
@@ -104,14 +107,14 @@ async function loadDashboard() {
           <div class="account-metric-grid">
             <div class="account-metric"><span>LIVE EVENTS</span><strong>${records.filter(e=>e.status==='published').length.toString().padStart(2,'0')}</strong><small>Published and visible</small></div>
             <div class="account-metric metric-accent"><span>TICKETS SOLD</span><strong>${records.reduce((n,e)=>n+Number(e.ticketsSold||0),0).toString().padStart(2,'0')}</strong><small>Across your events</small></div>
-            <div class="account-metric metric-note"><span>YOUR NEXT MOVE</span><strong>Stay ready<span>↗</span></strong><small>Keep event details current</small></div>
+            <div class="account-metric metric-money"><span>YOUR EARNINGS</span><strong>${earned(earnings?.total)}</strong><small>Your share after fees</small></div>
           </div>
           <section class="account-events-section">
             <div class="account-section-heading"><div><p class="eyebrow">ON YOUR CALENDAR</p><h2>Your events<span>.</span></h2></div><span class="account-section-count">${records.length.toString().padStart(2,'0')} TOTAL</span></div>
             ${records.length?`<div class="account-event-list">${records.map((e,i)=>`
               <a class="account-event-row" href="manage-event.html?id=${encodeURIComponent(e.id)}">
                 <span class="account-event-index">${String(i+1).padStart(2,'0')}</span>
-                <span class="account-event-info"><strong>${escapeHtml(e.title)}</strong><small>${dateLabel(e.date)} <i>·</i> ${escapeHtml(e.status||'draft')}</small></span>
+                <span class="account-event-info"><strong>${escapeHtml(e.title)}</strong><small>${dateLabel(e.date)} <i>·</i> ${escapeHtml(e.status||'draft')}</small><span class="event-earned">Earned <b>${earned(earnings?.byEvent?.[e.id])}</b></span></span>
                 <span class="account-event-open">Manage <b>↗</b></span>
               </a>`).join('')}</div>`:`<div class="account-empty-scene"><span class="empty-scene-mark">✳</span><div><h3>Your stage is waiting.</h3><p>No events have been created yet. Start with an idea and build the experience around it.</p></div><a href="sell.html">Create your first event ↗</a></div>`}
           </section>
