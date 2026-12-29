@@ -1,0 +1,238 @@
+/* ticketR shared theme: the homepage and dashboard look on every page.
+   Phone styles are the default; larger screens are added with min-width queries. */
+:root{--lime:#d9ff62;--blue:#8cc8ff;--violet:#c9a6ff;--paper:#f2ecdf;--ink:#191814;--coral:#ff5a45}
+body{overflow-x:clip}
+:focus-visible{outline:2px solid var(--lime);outline-offset:3px}
+
+/* Header: one row, nothing important hidden */
+.app-header.shell{height:auto;min-height:68px;padding:10px 0;flex-wrap:nowrap;gap:12px}
+.app-header .brand-logo-image{width:104px}
+.app-header .app-nav{flex-wrap:nowrap;gap:2px;font-size:.78rem;min-width:0}
+.app-header .app-nav a,.app-header .app-nav a:nth-child(2){display:inline-flex;align-items:center;justify-content:center;min-height:40px;padding:0 8px;white-space:nowrap}
+.app-header .app-nav .nav-cta{padding:0 12px;margin-left:4px}
+.app-header .account-identity{display:none}
+
+.shell{width:calc(100% - 32px)}
+.page.shell{padding:20px 0 64px}
+h1 em,h2 em{font-style:normal;color:var(--coral)}
+.eyebrow{font:700 .66rem 'Space Mono',monospace;letter-spacing:.11em;color:var(--lime)}
+
+/* Hero panel, taken from the dashboard */
+.page-heading,.hero-panel,.ticket-batch-heading{position:relative;isolation:isolate;overflow:hidden;display:block;background:#1a1715;padding:26px 20px 30px;margin:0 0 20px}
+.page-heading:before,.hero-panel:before,.ticket-batch-heading:before{content:"";position:absolute;z-index:-1;width:300px;height:300px;border-radius:50%;right:-90px;top:-150px;background:radial-gradient(circle,rgba(255,90,69,.38),transparent 68%)}
+.page-heading:after,.hero-panel:after,.ticket-batch-heading:after{content:"";position:absolute;left:0;bottom:0;width:100%;height:4px;background:linear-gradient(90deg,var(--coral) 0 22%,var(--lime) 22% 26%,transparent 26%)}
+.page-heading h1,.hero-panel h1,.ticket-batch-heading h1,.account-hero h1,.account-title,.auth-wrap h1,.detail-layout h1,.organizer-event-heading h1,.page>.empty-state h1{font:700 clamp(2.5rem,12vw,5.4rem)/.92 'Space Grotesk',sans-serif;letter-spacing:-.075em;margin:12px 0;overflow-wrap:anywhere}
+.page-heading .lead,.hero-panel .lead{margin-top:10px;font-size:.95rem}
+#event-count{display:inline-block;margin-top:16px;background:var(--lime);color:var(--ink);padding:6px 10px;font:700 .64rem 'Space Mono',monospace;transform:rotate(-2deg)}
+
+/* Buttons and fields: easy to tap, no zoom on focus in iOS */
+.button{min-height:52px}
+.field{font-size:16px}
+.auth-form>.button,.form-stack>.button,.gate .button{width:100%}
+input[type=file].field{padding:10px;height:auto}
+input[type=file]::file-selector-button{font:700 .75rem 'DM Sans',sans-serif;background:var(--lime);color:var(--ink);border:0;border-radius:3px;padding:8px 12px;margin-right:10px}
+
+/* Events */
+.toolbar{margin:0 0 20px;grid-template-columns:1fr 1fr;padding:10px}
+.toolbar .search-field{grid-column:1/-1}
+.events-grid{grid-template-columns:1fr;gap:16px}
+.event-card-image{height:190px}
+.event-card:nth-child(4n+1) .event-card-image:not([style*="url"]){background-color:var(--coral)}
+.event-card:nth-child(4n+2) .event-card-image:not([style*="url"]){background-color:var(--violet)}
+.event-card:nth-child(4n+3) .event-card-image:not([style*="url"]){background-color:var(--blue)}
+.event-card:nth-child(4n) .event-card-image:not([style*="url"]){background-color:#282720}
+.event-card-image:not([style*="url"]):before{content:"✳";position:absolute;right:-8px;top:-18px;font-size:11rem;line-height:1.1;color:#19181433}
+.event-card h3,.ticket-box h2,.gate h2,.legal-section h2{font-weight:700}
+
+/* Event page and checkout */
+.detail-cover{height:200px;margin-bottom:22px}
+.detail-cover:not([style*="url"]){background:var(--coral);position:relative}
+.detail-cover:not([style*="url"]):after{content:"✳ GO OUT.";position:absolute;left:18px;bottom:14px;font:700 2.6rem 'Space Grotesk',sans-serif;letter-spacing:-.08em;color:var(--ink)}
+.detail-facts{gap:0;border-top:0;margin-top:24px}
+.detail-facts div{padding:14px 0;border-bottom:1px solid var(--line)}
+.ticket-box{box-shadow:7px 7px 0 var(--coral)}
+.ticket-option{min-height:58px}
+.organizer-event-page{padding:0}
+
+/* Sign in, sign up, onboarding */
+.auth-wrap{position:relative;overflow:hidden;padding:30px 20px 26px;box-shadow:7px 7px 0 var(--coral);width:calc(100% - 7px);max-width:480px;margin:0}
+.auth-wrap:before{content:"";position:absolute;left:0;top:0;width:100%;height:5px;background:linear-gradient(90deg,var(--coral) 0 40%,var(--lime) 40% 70%,var(--blue) 70%)}
+
+/* Account: dashboard and profile */
+.account-layout{gap:16px}
+.account-sidebar .eyebrow{display:none}
+.account-sidebar{flex-wrap:nowrap;overflow-x:auto}
+.account-link{white-space:nowrap;min-height:40px}
+.account-hero{display:block;min-height:0;padding:24px 20px 30px}
+.account-hero-copy{max-width:none}
+.account-hero .eyebrow{max-width:calc(100% - 70px);margin-bottom:10px}
+.account-hero h1{font-size:clamp(2.5rem,12vw,5.4rem)}
+.account-hero-art{position:absolute;right:-6px;top:-4px;width:90px;height:110px;transform:rotate(9deg) scale(.48);transform-origin:top right}
+.account-hero-art .hero-art-stamp,.account-hero-art .hero-art-orbit,.account-hero-index{display:none}
+.account-metric-grid{grid-template-columns:1fr 1fr;margin:0 0 36px}
+.account-metric:last-child{grid-column:1/-1;border-top:1px solid var(--line);padding-left:0}
+.account-metric:last-child:before{display:none}
+.profile-form{margin-top:8px;max-width:none}
+
+/* Create and manage event */
+.form-stack h2{font-size:1.8rem}
+.event-edit-policy{background:var(--lime);color:var(--ink);padding:18px;margin-bottom:24px;font-size:.86rem;line-height:1.6}
+.event-edit-policy .muted{color:#43452f;font-weight:700}
+.ticket-tier{background:var(--surface);border:1px solid var(--line);border-left:4px solid var(--coral);padding:12px;margin-top:12px}
+.ticket-tier .tier-name{grid-column:1/-1}
+.ticket-tier .field{min-width:0}
+.ticket-tier .remove-tier{grid-column:1/-1}
+
+/* Check-in */
+#reader{border:1px solid var(--line)!important;background:var(--paper);color:var(--ink)}
+#reader:empty{display:none}
+#reader button{min-height:44px;padding:0 16px;background:var(--coral);border:0;border-radius:3px;font-weight:700;color:var(--ink)}
+#reader a{color:var(--ink)}
+#checkin-result p{padding:16px;border:1px solid currentColor;font-weight:700}
+
+/* Tickets */
+.ticket-item .ticket-actions{position:static}
+.digital-ticket{background:var(--paper);box-shadow:7px 7px 0 var(--coral);width:calc(100% - 7px)}
+.digital-ticket .eyebrow{color:#c23a2b}
+.ticket-item .digital-ticket h2{margin:8px 0 20px}
+.ticket-item .ticket-number{background:var(--lime);color:var(--ink);padding:5px 8px}
+.ticket-footer{color:#6d675c}
+.qr-wrap .entry-code-label{font:700 .62rem 'Space Mono',monospace;letter-spacing:.09em;color:#6d675c}
+.live-entry-code{font:700 1.15rem 'Space Mono',monospace;letter-spacing:.14em}
+
+/* Empty, loading and payment states */
+.empty-state{border:0;background:linear-gradient(110deg,#1b1916 0 62%,#2a1a15);border-bottom:4px solid var(--coral);padding:30px 20px}
+.empty-state h2,.empty-state h3{margin:8px 0}
+.gate{box-shadow:7px 7px 0 var(--coral);margin-top:24px}
+
+/* Pricing and legal */
+.legal-section{padding:22px 0}
+.legal-section h2{font-size:1.35rem}
+
+.app-footer.shell{gap:12px 18px}
+
+/* 404 */
+.notfound{min-height:100vh;display:flex;flex-direction:column;justify-content:center;align-items:flex-start;width:calc(100% - 40px);max-width:640px;margin:auto;padding:40px 0}
+.notfound .number{font:700 clamp(7rem,38vw,15rem)/.85 'Space Grotesk',sans-serif;letter-spacing:-.11em;color:var(--coral);margin:14px 0;transform:rotate(-5deg)}
+.notfound h1{font-size:2.2rem;font-weight:700}
+.notfound p:not(.eyebrow){color:var(--muted);margin:12px 0 24px;line-height:1.7}
+
+@media(min-width:680px){
+ .shell{width:min(1240px,calc(100% - 64px))}
+ .app-header.shell{min-height:84px}
+ .app-header .brand-logo-image{width:140px}
+ .app-header .app-nav{gap:14px;font-size:.86rem}
+ .page.shell{padding:40px 0 90px}
+ .page-heading,.hero-panel,.ticket-batch-heading{padding:44px 40px 48px;margin-bottom:28px}
+ .toolbar{grid-template-columns:1.7fr 1fr 1fr}
+ .toolbar .search-field{grid-column:auto}
+ .events-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .detail-cover{height:340px}
+ .auth-wrap{margin:0 auto;padding:42px}
+ .account-hero{display:flex;min-height:300px;padding:40px}
+ .account-hero-copy{max-width:590px}
+ .account-hero-art{position:relative;right:auto;top:auto;width:auto;height:220px;transform:rotate(7deg);transform-origin:center}
+ .account-metric-grid{grid-template-columns:repeat(3,minmax(0,1fr))}
+ .account-metric:last-child{grid-column:auto;border-top:0;padding-left:20px}
+ .account-metric:last-child:before{display:block}
+ .auth-form>.button,.form-stack>.button,.gate .button{width:auto;justify-self:start}
+ .auth-wrap .auth-form>.button{width:100%}
+ .ticket-tier{grid-template-columns:1.4fr 1fr 1fr 48px}
+ .ticket-tier .tier-name,.ticket-tier .remove-tier{grid-column:auto}
+}
+@media(min-width:900px){
+ .account-layout{grid-template-columns:200px minmax(0,1fr);gap:40px}
+ .account-sidebar{display:grid;overflow:visible}
+ .account-sidebar .eyebrow{display:block}
+ .events-grid{grid-template-columns:repeat(3,minmax(0,1fr))}
+}
+
+/* Spacing and contrast fixes */
+.form-stack .page-heading{display:flex;flex-direction:column;align-items:flex-start;gap:12px;overflow:visible;background:none;padding:0;margin:20px 0 0}
+.form-stack .page-heading:before,.form-stack .page-heading:after{display:none}
+.event-edit-policy p{color:var(--ink)}
+.auth-wrap .lead,.account-main .lead{margin-bottom:22px}
+
+/* Very small phones */
+.app-header .logo{flex:0 0 auto}
+@media(max-width:359px){.app-header .brand-logo-image{width:84px}.app-header .app-nav{font-size:.7rem}.app-header .app-nav a,.app-header .app-nav a:nth-child(2){padding:0 5px}.app-header .app-nav .nav-cta{padding:0 8px}}
+@media(max-width:679px){.account-hero .account-hero-copy{max-width:100%}.account-hero .account-hero-copy h1,.account-hero .account-hero-copy .eyebrow{padding-right:56px}}
+
+/* Blocked word alert */
+.word-alert{position:fixed;inset:0;z-index:200;display:grid;place-items:center;padding:20px;background:#080807e0}
+.word-alert>div{width:100%;max-width:380px;background:#1b1a17;border:1px solid var(--line);border-top:5px solid var(--coral);box-shadow:7px 7px 0 var(--coral);padding:26px 22px}
+.word-alert h2{font-size:1.9rem;font-weight:700;margin:10px 0}
+.word-alert p:not(.eyebrow){color:var(--muted);line-height:1.6;margin-bottom:20px}
+.word-alert .button{width:100%}
+.word-alert h2{text-align:center;margin:4px 0 20px}
+
+/* Admin: a working tool, not a landing page. Light, system font, hairlines. */
+body.admin-page{background:#fff;color:#1a1a1a;font:14px/1.45 system-ui,-apple-system,'Segoe UI',Roboto,sans-serif;color-scheme:light}
+.admin-bar{display:flex;flex-direction:row-reverse;justify-content:space-between;align-items:center;padding:0 16px;min-height:48px;border-bottom:1px solid #ddd;background:#f6f6f6}
+.admin-bar a{color:#1a1a1a;text-decoration:none;min-height:44px;display:flex;align-items:center}
+.admin-page .page.shell{max-width:960px;padding:12px 0 48px}
+.sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+.admin-stats{margin:0 0 20px}
+.admin-stats div{display:flex;justify-content:space-between;gap:12px;padding:7px 0;border-bottom:1px solid #eee}
+.admin-stats dt{color:#666}
+.admin-stats dd{margin:0;font-variant-numeric:tabular-nums;font-weight:600}
+.admin-stats .due dd{color:#b3261e}
+.admin-tabs{display:flex;gap:20px;border-bottom:1px solid #ddd;margin-bottom:10px}
+.admin-tabs button{min-height:42px;padding:0;background:none;border:0;border-bottom:2px solid transparent;color:#666;font:inherit;cursor:pointer}
+.admin-tabs button[aria-pressed=true]{color:#1a1a1a;font-weight:600;border-bottom-color:#1a1a1a}
+.admin-page .field{background:#fff;color:#1a1a1a;border:1px solid #ccc;border-radius:4px;min-height:42px}
+#admin-list{list-style:none;margin:6px 0 0;padding:0}
+.admin-row{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px 12px;padding:12px 0;border-bottom:1px solid #e5e5e5;align-items:center}
+.admin-row>div{grid-column:1/-1;display:grid;overflow-wrap:anywhere}
+.admin-row strong{font-weight:600}
+.admin-row small{color:#666;font-size:13px}
+.admin-state{text-transform:capitalize;font-size:13px;color:#555}
+.admin-state[data-status=needs_refund],.admin-state[data-status=blocked],.admin-state[data-status=removed],.admin-state[data-status=cancelled]{color:#b3261e}
+.admin-state[data-status=suspended]{color:#8a5a00}
+.admin-row select{justify-self:end;min-height:36px;font:inherit;font-size:16px;background:#fff;color:#1a1a1a;border:1px solid #ccc;border-radius:4px;padding:0 8px}
+.admin-none{padding:16px 0;color:#666}
+.admin-page .button{background:#fff;color:#1a1a1a;border:1px solid #ccc;border-radius:4px;box-shadow:none;margin-top:12px;min-height:42px}
+.admin-page .empty-state{background:none;border:0}
+.admin-page :focus-visible{outline:2px solid #1a73e8}
+@media(min-width:680px){
+ .admin-stats{display:grid;grid-template-columns:repeat(3,1fr);column-gap:32px}
+ .admin-row{grid-template-columns:minmax(0,1fr) 110px 130px}
+ .admin-row>div{grid-column:auto}
+}
+
+/* Shown to suspended or blocked accounts */
+.account-notice{position:fixed;z-index:190;left:12px;right:12px;bottom:12px;max-width:520px;margin:auto;display:flex;gap:12px;align-items:center;background:#1c1d1f;border:1px solid #6b3a37;border-radius:8px;padding:14px;font-size:.88rem;line-height:1.5}
+.account-notice button{margin-left:auto;flex:0 0 auto;min-height:40px;padding:0 14px;border-radius:6px;border:1px solid #34373b;background:#222427;color:#fff;font-weight:700}
+
+.account-hero .add-event{margin:4px 0 16px}
+.admin-bar button{background:none;border:0;font:inherit;color:#1a1a1a;min-height:44px;padding:0;cursor:pointer}
+.admin-bar strong:only-child{margin-right:auto}
+.admin-login{display:grid;gap:6px;max-width:340px;margin:24px auto}
+.admin-login h1{font:600 1.3rem system-ui,sans-serif;margin-bottom:8px}
+.admin-login label{margin-top:8px}
+.admin-error{color:#b3261e;min-height:1.4em}
+.admin-page .admin-login .button{background:#1a1a1a;color:#fff;border-color:#1a1a1a}
+
+/* Google button, following Google's sign-in branding: white, grey outline, four-colour G */
+.google-button,.google-button:hover{width:100%;min-height:48px;display:flex;align-items:center;justify-content:center;gap:12px;background:#fff;color:#1f1f1f;border:1px solid #747775;border-radius:4px;font:500 15px Roboto,system-ui,sans-serif;transform:none;cursor:pointer}
+.google-button:hover{background:#f2f2f2}
+.google-mark{width:20px;height:20px;flex:0 0 20px}
+.admin-login .google-button{margin:0}
+.admin-or{text-align:center;color:#666;margin-top:8px}
+
+#admin-role{margin-bottom:8px;width:100%}
+/* Payout account on the organiser profile */
+.payout{margin-top:40px;padding-top:24px;border-top:1px solid var(--line);max-width:520px}
+.payout h2{font-size:1.9rem;margin:8px 0}
+.payout .form-stack{margin-top:18px}
+.payout-card,.payout-match{display:flex;background:var(--surface);border:1px solid var(--line);padding:14px;overflow-wrap:anywhere}
+.payout-card{flex-direction:column;gap:4px;margin-top:16px;border-left:4px solid var(--lime)}
+.payout-match{gap:12px;align-items:center;margin-bottom:8px;cursor:pointer}
+.payout-match span{display:grid;gap:3px}
+.payout-match input{width:20px;height:20px;flex:0 0 20px;accent-color:var(--coral)}
+.link-button{background:none;border:0;color:inherit;text-decoration:underline;text-align:left;padding:8px 0;min-height:40px;cursor:pointer}
+
+/* Organiser earnings */
+.account-metric.metric-money strong{font-size:clamp(2rem,3.4vw,3rem);overflow-wrap:anywhere;letter-spacing:-.04em}
+.account-event-info .event-earned{display:block;margin-top:6px;font-size:.85rem;color:var(--muted)}
+.event-earned b{color:var(--green);font-size:1rem}
