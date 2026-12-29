@@ -25,6 +25,17 @@ Add these separately (one variable per entry):
 
 Never put MongoDB, Cloudinary, or Paystack secret values in frontend files or Git.
 
+## Paystack webhook (required)
+In the Paystack dashboard, open Settings > API Keys & Webhooks and set the Webhook URL to:
+
+`https://YOUR-SITE.netlify.app/api/paystack-webhook`
+
+Test and live mode each have their own webhook URL. It uses `PAYSTACK_SECRET_KEY` to check the signature, so no new variable is needed.
+
+Payments that cannot be fulfilled (sold out, event cancelled) are marked `needs_refund` in the `paymentReferences` collection. Refund those from Paystack.
+
+Optional: set `TICKET_ACCESS_SECRET` to a long random string for signing private ticket links.
+
 ## Account roles
 New accounts choose one role during onboarding:
 - **Event organizer:** browse and buy tickets, view tickets, edit profile, create/manage events, see event ticket sales/attendees, and check in tickets.
@@ -44,3 +55,10 @@ Existing Firebase users and data are not automatically migrated. Test with Payst
 
 ### Email delivery is optional
 Ticket creation and checkout do not depend on Resend or any email API. If `RESEND_API_KEY` / `TICKETR_FROM_EMAIL` are missing or email delivery fails, ticketR still issues the tickets and immediately displays them in the browser. Buyers can download each ticket as a PNG image, use the device share sheet (including WhatsApp where installed), or share via WhatsApp/email links. Each attendee receives an individual ticket.
+
+## Admin dashboard
+Open `/html/admin.html`. To make yourself an admin: in MongoDB Atlas, open the `ticketr` database, `users` collection, find your account and set `role` to `admin`. Sign up and finish onboarding first. Admin accounts cannot buy tickets.
+
+Admins can see platform totals, cancel or restore events, switch users between attendee and organiser, and mark refunds as done. Refunds themselves are made in Paystack.
+
+Admins can also suspend (view only), block (no access, events off sale) or remove users. Remove erases the name and email on the profile and keeps ticket and payment records; the login itself remains in Supabase (delete it under Authentication > Users if needed). Admin accounts cannot be changed from the dashboard.

@@ -65,88 +65,6 @@ async function loadEventDetail() {
   } catch (err) { root.innerHTML = `<div class="empty-state"><h2>Event unavailable</h2><p>${escapeHtml(err.message)}</p><a href="events.html">Browse events</a></div>`; }
 }
 
-async function setupDashboardCheckin(root) {
-  const form = $('#dashboard-checkin-form', root);
-  if (!form) return;
-  const input = $('#dashboard-entry-code', form);
-  const result = $('#dashboard-checkin-result', root);
-  const submit = $('button[type="submit"]', form);
-  const scannerWrap = $('#dashboard-qr-reader', root);
-  const startButton = $('#dashboard-start-scan', root);
-  const stopButton = $('#dashboard-stop-scan', root);
-  let scanner = null;
-  let scanning = false;
-  let busy = false;
-
-  const showResult = (message, ok=false) => {
-    result.innerHTML = `<p class="${ok?'success-text':'error-text'}">${ok?'✓ ':''}${escapeHtml(message)}</p>`;
-  };
-  const checkIn = async raw => {
-    const code = String(raw || '').trim();
-    if (!code || busy) return;
-    busy = true;
-    submit.disabled = true;
-    submit.textContent = 'Verifying ticket…';
-    result.innerHTML = '<p class="muted">Checking ticket validity…</p>';
-    try {
-      const {apiRequest} = await import('./firebase.js');
-      const checked = await apiRequest('ticket-checkin', {code});
-      showResult(`Entry approved · ${checked.attendee || 'Attendee'} · ${checked.event || ''}`, true);
-      input.value = '';
-      if (scanner && scanning) {
-        try { await scanner.stop(); } catch {}
-        scanning = false;
-        startButton.disabled = false;
-        stopButton.disabled = true;
-      }
-    } catch (err) {
-      showResult(err.message || 'Could not verify this ticket.');
-    } finally {
-      busy = false;
-      submit.disabled = false;
-      submit.textContent = 'Verify & check in ↗';
-    }
-  };
-  form.addEventListener('submit', ev => {
-    ev.preventDefault();
-    checkIn(input.value);
-  });
-
-  startButton?.addEventListener('click', async () => {
-    if (!window.Html5Qrcode) {
-      showResult('The QR scanner could not load. You can still enter the 12-character code.');
-      return;
-    }
-    try {
-      scanner = scanner || new Html5Qrcode('dashboard-qr-reader');
-      await scanner.start(
-        {facingMode:'environment'},
-        {fps:10, qrbox:{width:230,height:230}},
-        decodedText => {
-          input.value = decodedText;
-          checkIn(decodedText);
-        },
-        () => {}
-      );
-      scanning = true;
-      startButton.disabled = true;
-      stopButton.disabled = false;
-      result.innerHTML = '<p class="muted">Camera is active. Point it at the attendee’s ticket QR code.</p>';
-    } catch (err) {
-      showResult(err?.message || 'Could not start the camera. Check camera permission and try again.');
-    }
-  });
-  stopButton?.addEventListener('click', async () => {
-    if (scanner && scanning) {
-      try { await scanner.stop(); } catch {}
-      scanning = false;
-    }
-    startButton.disabled = false;
-    stopButton.disabled = true;
-  });
-  stopButton.disabled = true;
-}
-
 async function loadDashboard() {
   const root = $('#dashboard-content'); if (!root || !requireFirebase()) return;
   root.innerHTML='<div class="skeleton-block dashboard-skeleton"></div><div class="skeleton-lines"><i></i><i></i><i></i></div>';
@@ -164,6 +82,7 @@ async function loadDashboard() {
         <a class="account-link active" href="dashboard.html">${organizer?'Overview':'My tickets'}</a>
         ${organizer?'<a class="account-link" href="scan.html">Check-in</a>':''}
         <a class="account-link" href="profile.html">Profile</a>
+        ${profile.role==='admin'?'<a class="account-link" href="admin.html">Admin</a>':''}
       </aside>
       <section class="account-main account-main-v2">
         <section class="account-hero ${organizer?'organizer-hero':'attendee-hero'}">
@@ -235,10 +154,11 @@ async function loadTicket() {
     if(!records.length) throw new Error('No active tickets were found for this purchase.');
     const activeIndex=Math.max(0,records.findIndex(x=>x.ref.id===id));
     const makeUrl=ref=>`${location.origin}${location.pathname}?id=${encodeURIComponent(ref.id)}${ref.accessKey?'&access='+encodeURIComponent(ref.accessKey):''}`;
-    root.innerHTML=`<div class="ticket-batch-heading"><p class="eyebrow">YOUR TICKETS</p><h1>${records.length===1?'Your ticket':`${records.length} tickets, all here.`}</h1><p class="muted">Each ticket belongs to one attendee. Scroll through the collection; nothing will automatically send you away.</p><div class="ticket-batch-actions"><button class="button" id="download-all-tickets" type="button">Download all as ZIP ↓</button><button class="button button-secondary" id="share-ticket-collection" type="button">Share collection ↗</button></div></div><div class="ticket-collection">${records.map(({ref,data},i)=>{const t=data.ticket;return `<section class="ticket-item" data-ticket-index="${i}"><div class="ticket-item-heading"><span><strong>${escapeHtml(t.ownerName||t.ownerEmail)}</strong><small>${escapeHtml(t.ownerEmail)}</small></span><span class="ticket-number">TICKET ${String(i+1).padStart(2,'0')} / ${String(records.length).padStart(2,'0')}</span></div><div class="ticket-actions"><button class="button button-small" data-download-ticket="${i}" type="button">Download image ↓</button><button class="button button-secondary button-small" data-share-ticket="${i}" type="button">Share ↗</button><a class="text-link" target="_blank" rel="noopener" href="https://wa.me/?text=${encodeURIComponent(`Your ticket for ${t.eventTitle}: ${makeUrl(ref)}`)}">WhatsApp ↗</a><a class="text-link" href="mailto:${encodeURIComponent(t.ownerEmail)}?subject=${encodeURIComponent('Your ticket for '+t.eventTitle)}&body=${encodeURIComponent('Open your ticket: '+makeUrl(ref))}">Email ↗</a></div><article class="digital-ticket" id="ticket-card-${i}"><div class="ticket-top"><span class="logo">ticket<span>R</span></span><span class="ticket-status">YOUR TICKET</span></div><p class="eyebrow">${escapeHtml(t.ticketTypeName)}</p><h2>${escapeHtml(t.eventTitle)}</h2><div class="ticket-meta"><div><span>DATE</span><strong>${dateLabel(t.eventDate)}</strong></div><div><span>VENUE</span><strong>${escapeHtml(t.eventVenue||'See event details')}</strong></div><div><span>ATTENDEE</span><strong>${escapeHtml(t.ownerName||t.ownerEmail)}</strong></div><div><span>EMAIL</span><strong>${escapeHtml(t.ownerEmail)}</strong></div></div><div class="qr-wrap"><div id="ticket-qr-${i}"></div><small>QR code refreshes automatically. Your entry code stays the same.</small><span class="entry-code-label">YOUR PERMANENT ENTRY CODE</span><strong class="live-entry-code">${escapeHtml(data.entryCode)}</strong></div><p class="muted tiny">Show the current QR code or give the organiser your 12-character entry code. Both become inactive immediately after check-in.</p><div class="ticket-footer">ticketR · A Creovah product</div></article></section>`;}).join('')}</div>`;
+    root.innerHTML=`<div class="ticket-batch-heading"><p class="eyebrow">YOUR TICKETS</p><h1>${records.length===1?'Your ticket':`${records.length} tickets, all here.`}</h1><p class="muted">Each ticket belongs to one attendee. Scroll through the collection; nothing will automatically send you away.</p><div class="ticket-batch-actions"><button class="button" id="download-all-tickets" type="button">Download all as ZIP ↓</button><button class="button button-secondary" id="share-ticket-collection" type="button">Share collection ↗</button></div></div><div class="ticket-collection">${records.map(({ref,data},i)=>{const t=data.ticket;return `<section class="ticket-item" data-ticket-index="${i}"><div class="ticket-item-heading"><span><strong>${escapeHtml(t.ownerName||t.ownerEmail)}</strong><small>${escapeHtml(t.ownerEmail)}</small></span><span class="ticket-number">TICKET ${String(i+1).padStart(2,'0')} / ${String(records.length).padStart(2,'0')}</span></div><div class="ticket-actions"><button class="button button-small" data-download-ticket="${i}" type="button">Download image ↓</button><button class="button button-secondary button-small" data-share-ticket="${i}" type="button">Share ↗</button><a class="text-link" target="_blank" rel="noopener" href="https://wa.me/?text=${encodeURIComponent(`Your ticket for ${t.eventTitle}: ${makeUrl(ref)}`)}">WhatsApp ↗</a><a class="text-link" href="mailto:${encodeURIComponent(t.ownerEmail)}?subject=${encodeURIComponent('Your ticket for '+t.eventTitle)}&body=${encodeURIComponent('Open your ticket: '+makeUrl(ref))}">Email ↗</a></div><article class="digital-ticket" id="ticket-card-${i}"><div class="ticket-top"><span class="logo">ticket<span>R</span></span><span class="ticket-status">YOUR TICKET</span></div><p class="eyebrow">${escapeHtml(t.ticketTypeName)}</p><h2>${escapeHtml(t.eventTitle)}</h2><div class="ticket-meta"><div><span>DATE</span><strong>${dateLabel(t.eventDate)}</strong></div><div><span>VENUE</span><strong>${escapeHtml(t.eventVenue||'See event details')}</strong></div><div><span>ATTENDEE</span><strong>${escapeHtml(t.ownerName||t.ownerEmail)}</strong></div><div><span>EMAIL</span><strong>${escapeHtml(t.ownerEmail)}</strong></div></div><div class="qr-wrap"><div id="ticket-qr-${i}"></div><small>This QR code does not expire. It works once.</small><span class="entry-code-label">YOUR PERMANENT ENTRY CODE</span><strong class="live-entry-code">${escapeHtml(data.entryCode)}</strong></div><p class="muted tiny">Show this QR code or give the organiser your 12-character entry code. Do not share either: the first use checks the ticket in.</p><div class="ticket-footer">ticketR · A Creovah product</div></article></section>`;}).join('')}</div>`;
     const renderQr=(index,data)=>{
       const target=$(`#ticket-qr-${index}`); if(!target)return;
-      target.innerHTML='';
+      if(target.dataset.payload===data.qrPayload)return;
+      target.innerHTML='';target.dataset.payload=data.qrPayload;
       if(window.QRCode)new window.QRCode(target,{text:data.qrPayload,width:210,height:210,correctLevel:window.QRCode.CorrectLevel.M});
     };
     records.forEach((record,i)=>renderQr(i,record.data));
@@ -262,7 +182,7 @@ async function loadTicket() {
         const blob=await zip.generateAsync({type:'blob'}),url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download=`ticketR-${records.length}-tickets.zip`;a.click();setTimeout(()=>URL.revokeObjectURL(url),2000);
       }catch(err){toast(err.message,'error');}finally{button.disabled=false;button.textContent='Download all as ZIP ↓';}
     });
-    // Keep the page and scroll position intact. Refresh only QR payloads, never the whole ticket DOM.
+    // Re-check status so a used ticket shows as inactive, without rebuilding the page.
     const refresh=async()=>{
       for(let i=0;i<records.length;i++){
         try{const next=await apiRequest('ticket-token',{ticketId:records[i].ref.id,accessKey:records[i].ref.accessKey||(records[i].ref.id===id?accessKey:'')});records[i].data=next;renderQr(i,next);}
@@ -296,9 +216,11 @@ async function handleAuth() {
       let user;
       if (mode === 'signup') {
         const name = $('#name', form).value.trim();
-        const result = await (await import('./firebase.js')).createUserWithEmailAndPassword(auth, email, password);
-        user = result.user;
-        await (await import('./firebase.js')).updateProfile(user, { displayName: name });
+        const result = await (await import('./firebase.js')).createUserWithEmailAndPassword(auth, email, password, name);
+        if (result.needsConfirmation) {
+          form.innerHTML = `<div class="notice"><strong>Check your email.</strong><p>We sent a confirmation link to ${escapeHtml(email)}. Open it to finish setting up. Already have an account? <a href="login.html">Sign in</a>.</p></div>`;
+          return;
+        }
         location.href = 'onboarding.html';
         return;
       }
@@ -452,13 +374,16 @@ async function handleCheckin() {
   const form = $('#checkin-form'); if (!form || !requireFirebase()) return;
   const user = await authReady;
   if (!user) { location.href = 'login.html'; return; }
+  let busy = false;
   form.addEventListener('submit', async ev => {
     ev.preventDefault(); const code = $('#ticket-id').value.trim(); const result = $('#checkin-result');
+    if (busy) return; busy = true; result.innerHTML = '<p class="muted">Checking…</p>';
     try {
       const { apiRequest } = await import('./firebase.js');
       const checked = await apiRequest('ticket-checkin', { code });
       result.innerHTML = `<p class="success-text">✓ Entry approved — ${escapeHtml(checked.attendee || 'Attendee')}</p>`;
     } catch (err) { result.innerHTML = `<p class="error-text">${escapeHtml(err.message)}</p>`; }
+    finally { busy = false; }
   });
 }
 

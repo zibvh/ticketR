@@ -8,13 +8,21 @@ const supabase = configured ? createClient(SUPABASE_URL, SUPABASE_ANON_KEY, { au
 let authCallbacks=[];
 if(supabase){ supabase.auth.getSession().then(({data})=>{auth.currentUser=normalizeUser(data.session?.user||null);authCallbacks.forEach(cb=>cb(auth.currentUser));}); supabase.auth.onAuthStateChange((_event,session)=>{auth.currentUser=normalizeUser(session?.user||null);authCallbacks.forEach(cb=>cb(auth.currentUser));}); }
 export function onAuthStateChanged(_auth,cb){authCallbacks.push(cb); if(auth.currentUser) queueMicrotask(()=>cb(auth.currentUser)); return ()=>authCallbacks=authCallbacks.filter(x=>x!==cb);}
-export async function createUserWithEmailAndPassword(_auth,email,password){const {data,error}=await supabase.auth.signUp({email,password});if(error)throw error;auth.currentUser=normalizeUser(data.user);return {user:auth.currentUser};}
+export async function createUserWithEmailAndPassword(_auth,email,password,name){const {data,error}=await supabase.auth.signUp({email,password,options:{data:{display_name:name,full_name:name},emailRedirectTo:new URL('/html/auth-callback.html',location.origin).href}});if(error)throw error;if(data.session)auth.currentUser=normalizeUser(data.session.user);return {user:data.session?auth.currentUser:null,needsConfirmation:!data.session};}
 export async function signInWithEmailAndPassword(_auth,email,password){const {data,error}=await supabase.auth.signInWithPassword({email,password});if(error)throw error;auth.currentUser=normalizeUser(data.user);return {user:auth.currentUser};}
 export async function signOut(){const {error}=await supabase.auth.signOut();if(error)throw error;auth.currentUser=null;}
 export async function updateProfile(user,patch){if(patch.displayName){const {error}=await supabase.auth.updateUser({data:{...user.user_metadata,display_name:patch.displayName,full_name:patch.displayName}});if(error)throw error;user.user_metadata={...user.user_metadata,display_name:patch.displayName};}return user;}
 export const GoogleAuthProvider=class{};
 export async function signInWithPopup(){if(!supabase)throw new Error('Supabase is not configured.');const {error}=await supabase.auth.signInWithOAuth({provider:'google',options:{redirectTo:new URL('/html/auth-callback.html',location.origin).href}});if(error)throw error;}
-async function api(action,payload={}){const {data:{session}}=await supabase.auth.getSession();const r=await fetch('/.netlify/functions/api',{method:'POST',headers:{'Content-Type':'application/json',...(session?{Authorization:`Bearer ${session.access_token}`}:{})},body:JSON.stringify({action,...payload})});const j=await r.json();if(!r.ok)throw new Error(j.error||'Request failed');return j.data;}
+async function api(action,payload={}){const {data:{session}}=await supabase.auth.getSession();const r=await fetch('/.netlify/functions/api',{method:'POST',headers:{'Content-Type':'application/json',...(session?{Authorization:`Bearer ${session.access_token}`}:{})},body:JSON.stringify({action,...payload})});const j=await r.json();if(!r.ok&&['suspended','blocked','removed'].includes(j.code))accountNotice(j);if(!r.ok)throw new Error(j.error||'Request failed');return j.data;}
+function accountNotice({code,error}){
+  if(document.querySelector('.account-notice'))return;
+  const box=document.createElement('div');box.className='account-notice';box.setAttribute('role','alert');
+  const text=document.createElement('p');text.textContent=error;
+  const button=document.createElement('button');button.type='button';button.textContent=code==='suspended'?'OK':'Sign out';
+  button.addEventListener('click',async()=>{box.remove();if(code!=='suspended'){await supabase.auth.signOut();location.href='/index.html';}});
+  box.append(text,button);document.body.append(box);
+}
 export const collection=(_db,name)=>({name}); export const doc=(_db,name,id)=>({name,id});
 export const where=(field,op,value)=>({kind:'where',field,op,value}); export const orderBy=(field,direction='asc')=>({kind:'orderBy',field,direction}); export const limit=n=>({kind:'limit',value:n}); export const query=(col,...clauses)=>({name:col.name,clauses});
 export async function getDoc(ref){const item=await api('get',{collection:ref.name,id:ref.id});return {exists:()=>!!item,data:()=>item};}
