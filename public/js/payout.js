@@ -60,7 +60,7 @@ onAuthStateChanged(auth, async user => {
   if (started || !user) return;
   started = true;
   const profile = await apiRequest('profile').catch(() => null);
-  if (profile?.role !== 'organizer') return;
+  if (profile?.role !== 'organizer') { location.replace('dashboard.html'); return; }
   if (profile.payout) showSaved(profile.payout);
   $('#payout').classList.remove('hidden');
 });

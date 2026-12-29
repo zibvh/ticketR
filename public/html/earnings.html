@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#111110">
+<title>Earnings — ticketR</title>
+<meta name="description" content="Manage the bank account connected to your ticketR organiser payouts.">
+<meta name="application-name" content="ticketR">
+<meta name="author" content="Creovah">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="ticketR">
+<meta property="og:title" content="Earnings — ticketR">
+<meta property="og:description" content="Manage the bank account connected to your ticketR organiser payouts.">
+<meta property="og:image" content="https://ticket-r.netlify.app/assets/ticketR-social.png">
+<meta property="og:url" content="https://ticket-r.netlify.app/html/earnings.html">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" type="image/png" href="../assets/ticketR-logo.png">
+<link rel="apple-touch-icon" href="../assets/ticketR-logo.png">
+<link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700;800&family=Space+Grotesk:wght@400;500;600;700&family=Space+Mono:wght@400;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../css/app.css">
+<link rel="stylesheet" href="../css/theme.css">
+<script type="module" src="/js/guard.js"></script>
+</head>
+<body>
+<header class="app-header shell">
+<a class="logo" href="../index.html"><img src="../assets/ticketR-logo.png" alt="ticketR" class="brand-logo-image"></a>
+<nav class="app-nav"><a href="events.html">Events</a><a href="dashboard.html">Dashboard</a><a href="profile.html">Profile</a><a href="#" data-action="logout">Sign out</a></nav>
+</header>
+<main class="shell page">
+<div class="account-layout account-layout-v2">
+<aside class="account-sidebar account-sidebar-v2">
+<p class="eyebrow">YOUR SPACE</p>
+<a class="account-link" href="dashboard.html">Overview</a>
+<a class="account-link active" href="earnings.html">Earnings</a>
+<a class="account-link" href="scan.html">Check-in</a>
+<a class="account-link" href="profile.html">Profile</a>
+</aside>
+<section class="account-main account-main-v2">
+<section class="account-hero organizer-hero">
+<div class="account-hero-copy">
+<p class="eyebrow">HOST STUDIO / PAYOUTS</p>
+<h1>Your money,<br>your account.</h1>
+<p class="account-hero-sub">Keep the bank account for your event payouts up to date. Successful ticket payments are split automatically through Paystack.</p>
+<div class="account-session-line"><span class="account-state-dot"></span><span>Organiser payout settings</span></div>
+</div>
+<div class="account-hero-art" aria-hidden="true">
+<span class="hero-art-stamp">PAYOUTS</span>
+<span class="hero-art-ticket"><b>₦</b><i>✳</i><small>YOUR ACCOUNT</small></span>
+<span class="hero-art-orbit"></span>
+</div>
+<span class="account-hero-index">02 / EARNINGS</span>
+</section>
+<section class="payout hidden" id="payout">
+<p class="eyebrow">PAYOUTS</p><h2>Bank account<em>.</em></h2>
+<p class="muted">Ticket money is paid into this account automatically. ticketR keeps 2% + ₦100 per order (plus about ₦33 for each extra ticket in it), and Paystack's charge also comes out of your share.</p>
+<div id="payout-saved" class="payout-card hidden"></div>
+<form id="payout-form" class="form-stack">
+<label for="account-number">Account number</label><input class="field" id="account-number" inputmode="numeric" autocomplete="off" maxlength="10" placeholder="10 digits">
+<p class="muted" id="payout-status" role="status"></p>
+<div id="payout-matches"></div>
+<button class="link-button" type="button" id="pick-bank">Not listed? Choose your bank</button>
+<select class="field hidden" id="bank-select" aria-label="Bank"></select>
+<button class="button button-primary hidden" type="submit" id="payout-confirm">Yes, this is my account</button>
+</form></section>
+</section>
+</div>
+</main>
+<footer class="app-footer shell"><span class="brand-credit">A <strong>Creovah</strong> product</span></footer>
+<script type="module" src="../js/app.js"></script>
+<script type="module" src="../js/payout.js"></script>
+</body>
+</html>
