@@ -23,7 +23,7 @@ const rows = {
       status === 'blocked' ? set('Unblock', 'active') : set('Block', 'blocked', true),
       set('Remove', 'removed', true),
     ].join('');
-    return card(u.name || 'No name', [u.email || '', `${u.role || 'attendee'} · joined ${day(u.createdAt)}`, ...(u.payout ? [`${u.payout.bankName} · ${u.payout.accountNumber} · ${u.payout.accountName}`] : [])], status, buttons);
+    return card(u.name || 'No name', [u.email || '', `${u.role || 'attendee'} · joined ${day(u.createdAt)}`], status, buttons);
   },
   payments: p => card(money(p.amount / 100), [p.buyerEmail || '', p.reference, `${day(p.createdAt)} · ${p.quantity || 1} ticket(s)`, ...(p.reason ? [p.reason] : [])], p.status,
     p.status === 'needs_refund' ? action('Mark refunded', { do: 'refund', id: p.reference, name: p.reference }) : ''),
@@ -31,7 +31,7 @@ const rows = {
 
 async function loadStats() {
   const s = await apiRequest('admin-stats');
-  $('#admin-stats').innerHTML = [['Ticket sales', money(s.revenue)], ['Your fees', money(s.fees)], ['Tickets issued', s.tickets], ['Checked in', s.checkedIn], ['Events', `${s.events} (${s.live} live)`], ['Users', `${s.users} (${s.organizers} organisers)`], ['Refunds due', s.refunds]]
+  $('#admin-stats').innerHTML = [['Revenue', money(s.revenue)], ['Tickets issued', s.tickets], ['Checked in', s.checkedIn], ['Events', `${s.events} (${s.live} live)`], ['Users', `${s.users} (${s.organizers} organisers)`], ['Refunds due', s.refunds]]
     .map(([label, value]) => `<div class="${label === 'Refunds due' && s.refunds ? 'due' : ''}"><dt>${label}</dt><dd>${value}</dd></div>`).join('');
 }
 
@@ -41,7 +41,7 @@ async function loadList(append = false) {
   more.classList.add('hidden');
   if (!append) list.innerHTML = '<li class="admin-none">Loading…</li>';
   try {
-    const data = await apiRequest('admin-list', { type: tab, page, q: $('#admin-search').value, role: $('#admin-role').value });
+    const data = await apiRequest('admin-list', { type: tab, page, q: $('#admin-search').value });
     if (mine !== request) return; // a newer search or tab has replaced this one
     const html = data.rows.map(rows[tab]).join('');
     if (append) list.insertAdjacentHTML('beforeend', html);
@@ -72,7 +72,6 @@ document.querySelectorAll('.admin-tabs button').forEach(b => b.addEventListener(
   tab = b.dataset.tab;
   document.querySelectorAll('.admin-tabs button').forEach(x => x.setAttribute('aria-pressed', x === b));
   $('#admin-search').value = ''; $('#admin-search').placeholder = hints[tab];
-  $('#admin-role').value = ''; $('#admin-role').classList.toggle('hidden', tab !== 'users');
   loadList();
 }));
 $('#admin-search').placeholder = hints[tab];
@@ -96,4 +95,3 @@ onAuthStateChanged(auth, async user => {
 // onAuthStateChanged stays quiet for signed-out visitors if the session was read before we subscribed.
 setTimeout(() => { if (!started && !auth.currentUser) location.href = 'admin-login.html'; }, 4000);
 $('#admin-signout').addEventListener('click', async () => { await signOut({ scope: 'local' }); location.replace('admin-login.html'); });
-$('#admin-role').addEventListener('change', () => loadList());

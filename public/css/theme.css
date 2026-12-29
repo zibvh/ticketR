@@ -219,20 +219,3 @@ body.admin-page{background:#fff;color:#1a1a1a;font:14px/1.45 system-ui,-apple-sy
 .google-mark{width:20px;height:20px;flex:0 0 20px}
 .admin-login .google-button{margin:0}
 .admin-or{text-align:center;color:#666;margin-top:8px}
-
-#admin-role{margin-bottom:8px;width:100%}
-/* Payout account on the organiser profile */
-.payout{margin-top:40px;padding-top:24px;border-top:1px solid var(--line);max-width:520px}
-.payout h2{font-size:1.9rem;margin:8px 0}
-.payout .form-stack{margin-top:18px}
-.payout-card,.payout-match{display:flex;background:var(--surface);border:1px solid var(--line);padding:14px;overflow-wrap:anywhere}
-.payout-card{flex-direction:column;gap:4px;margin-top:16px;border-left:4px solid var(--lime)}
-.payout-match{gap:12px;align-items:center;margin-bottom:8px;cursor:pointer}
-.payout-match span{display:grid;gap:3px}
-.payout-match input{width:20px;height:20px;flex:0 0 20px;accent-color:var(--coral)}
-.link-button{background:none;border:0;color:inherit;text-decoration:underline;text-align:left;padding:8px 0;min-height:40px;cursor:pointer}
-
-/* Organiser earnings */
-.account-metric.metric-money strong{font-size:clamp(2rem,3.4vw,3rem);overflow-wrap:anywhere;letter-spacing:-.04em}
-.account-event-info .event-earned{display:block;margin-top:6px;font-size:.85rem;color:var(--muted)}
-.event-earned b{color:var(--green);font-size:1rem}

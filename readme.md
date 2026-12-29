@@ -62,11 +62,3 @@ Sign in at `/html/admin-login.html` (Google, or email and password). Admins are 
 Admins can see platform totals, cancel or restore events, switch users between attendee and organiser, and mark refunds as done. Refunds themselves are made in Paystack.
 
 Admins can also suspend (view only), block (no access, events off sale) or remove users. Remove erases the name and email on the profile and keeps ticket and payment records; the login itself remains in Supabase (delete it under Authentication > Users if needed). Admin accounts cannot be changed from the dashboard.
-
-## Organiser bank accounts
-Organisers add a payout account on their profile page. It is confirmed through Paystack with `PAYSTACK_SECRET_KEY`. Admins see it under Users. 
-
-### How money is split
-Each payment uses a Paystack subaccount for the organiser. ticketR keeps 2% of the order, plus NGN 100 for the first ticket and NGN 100 / 3 for each extra ticket (`platformFee` in `api.mjs`). Paystack's charge comes out of the organiser's share (`bearer:'subaccount'`; remove it to pay the charge yourself). Paystack settles both sides to their banks. Organisers must add a bank account before selling paid tickets.
-
-In test mode, Paystack's sample account is 1000000001 with bank code 057 (Zenith).

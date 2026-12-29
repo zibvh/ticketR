@@ -61,7 +61,7 @@ async function fulfilPayment(database,reference,baseUrl){
  try{
   const result=await inTransaction(async session=>{
    // Writing the payment record first makes simultaneous requests collide; the loser retries and sees 'success'.
-   const claim=await payments.updateOne({reference,status:{$ne:'success'}},{$set:{status:'success',verifiedAt:new Date(),paystackFee:Number(tx.fees||0)}},{session});
+   const claim=await payments.updateOne({reference,status:{$ne:'success'}},{$set:{status:'success',verifiedAt:new Date()}},{session});
    if(!claim.modifiedCount)return {fresh:false,rows:await tickets.find({paymentReference:reference},{session}).toArray()};
    return {fresh:true,rows:await createTickets(database,session,{e,eventId:saved.eventId,tier,attendees,uid:saved.uid,buyerName,buyerEmail,price:saved.amount/100/attendees.length,extra:{paymentReference:reference,paymentStatus:'success'}})};
   });
@@ -91,69 +91,21 @@ function cleanEvent(input){
 }
 // Account standing. 'suspended' is read-only; 'blocked' and 'removed' cannot use the account at all.
 const STATUS_MESSAGE={suspended:'Your account is suspended. You can view your tickets, but you cannot buy, create or manage anything.',blocked:'Your account has been blocked. Contact support.',removed:'This account has been removed.'};
-const SUSPENDED_CAN=['profile','get','list','ticket-token','payment-verify','organizer-tickets','organizer-earnings'];
-// Payout bank accounts. Paystack needs a bank code to resolve a number, so we try the likely banks.
-let bankCache;
-async function bankList(){
- if(!bankCache){const rows=await paystack('/bank?country=nigeria&currency=NGN&perPage=100');bankCache=rows.filter(b=>b.active!==false).map(b=>({code:String(b.code),name:b.name}));}
- return bankCache;
-}
-// NUBAN check digit: rules out most traditional banks without calling Paystack.
-const nubanFits=(code,account)=>/^\d{3}$/.test(code)&&(10-[...(code+account.slice(0,9))].reduce((n,d,i)=>n+Number(d)*[3,7,3][i%3],0)%10)%10===Number(account[9]);
-// Fintech accounts do not follow that rule, so they are always tried.
-const FINTECH=/opay|paycom|palmpay|moniepoint|kuda/i;
-async function resolveAccount(accountNumber,bank){
- try{const d=await paystack(`/bank/resolve?account_number=${accountNumber}&bank_code=${encodeURIComponent(bank.code)}`);return {bankCode:bank.code,bankName:bank.name,accountName:d.account_name};}
- catch{return null;}
-}
-async function bankAction(users,user,action,body){
- const me=await users.findOne({_id:user.id});if(!isOrganizer(me))return json(403,{error:'Organizer account required.'});
- if(action==='bank-list')return json(200,{data:await bankList()});
- const accountNumber=String(body.accountNumber||'');if(!/^\d{10}$/.test(accountNumber))return json(400,{error:'Enter a 10-digit account number.'});
- // Limit lookups so the form cannot be used to collect other people's names.
- const hour=Math.floor(Date.now()/3600000),used=me.bankLookups?.hour===hour?me.bankLookups.count:0;
- if(used>=20)return json(429,{error:'Too many lookups. Try again in an hour.'});
- await users.updateOne({_id:user.id},{$set:{bankLookups:{hour,count:used+1}}});
- const banks=await bankList(),chosen=banks.find(b=>b.code===String(body.bankCode));
- if(body.bankCode&&!chosen)return json(400,{error:'Choose a bank from the list.'});
- const candidates=chosen?[chosen]:[...banks.filter(b=>FINTECH.test(b.name)),...banks.filter(b=>!FINTECH.test(b.name)&&nubanFits(b.code,accountNumber))].slice(0,12);
- const matches=(await Promise.all(candidates.map(b=>resolveAccount(accountNumber,b)))).filter(Boolean);
- if(action==='bank-lookup')return json(200,{data:{matches}});
- if(!chosen||!matches.length)return json(400,{error:'That account could not be confirmed.'});
- // The holder name always comes from Paystack, never from the browser.
- const payout={...matches[0],accountNumber,confirmedAt:new Date()};
- // Created before saving, so an account Paystack will not pay into is never stored.
- const account=await paystack('/subaccount',{business_name:payout.accountName,settlement_bank:payout.bankCode,bank_code:payout.bankCode,account_number:accountNumber,percentage_charge:2});
- payout.subaccountCode=account.subaccount_code;
- await users.updateOne({_id:user.id},{$set:{payout,updatedAt:new Date()}});
- return json(200,{data:payout});
-}
-// Platform fee in kobo: 2% of the order, NGN 100 for the first ticket and a third of NGN 100 for each extra ticket. The organiser gets the rest, less Paystack's own charge.
-const platformFee=(amount,quantity)=>Math.round(amount*0.02+10000+(quantity-1)*10000/3);
-const MIN_PAID_KOBO=20000;
-// A Paystack subaccount is what lets each payment split straight into the organiser's bank.
-async function subaccountFor(users,organiser){
- const p=organiser.payout;if(p.subaccountCode)return p.subaccountCode;
- const d=await paystack('/subaccount',{business_name:p.accountName,settlement_bank:p.bankCode,bank_code:p.bankCode,account_number:p.accountNumber,percentage_charge:2});
- await users.updateOne({_id:organiser._id},{$set:{'payout.subaccountCode':d.subaccount_code}});
- return d.subaccount_code;
-}
+const SUSPENDED_CAN=['profile','get','list','ticket-token','payment-verify','organizer-tickets'];
 const ADMIN_PAGE=20;
 const searchFilter=(q,fields)=>{const text=String(q||'').trim().slice(0,80);if(!text)return {};const $regex=text.replace(/[.*+?^${}()|[\]\\]/g,'\\$&');return {$or:fields.map(f=>({[f]:{$regex,$options:'i'}}))};};
 // Every admin action goes through here. The caller has already checked role === 'admin'.
 async function adminAction(database,adminId,action,body){
  const users=database.collection('users'),events=database.collection('events'),tickets=database.collection('tickets'),payments=database.collection('paymentReferences');
  if(action==='admin-stats'){
-  const [userCount,organizers,eventCount,live,sold,checkedIn,refunds,money]=await Promise.all([users.countDocuments({}),users.countDocuments({role:'organizer'}),events.countDocuments({}),events.countDocuments({status:'published'}),tickets.countDocuments({}),tickets.countDocuments({status:'checked-in'}),payments.countDocuments({status:'needs_refund'}),payments.aggregate([{$match:{status:'success'}},{$group:{_id:null,total:{$sum:'$amount'},fees:{$sum:'$platformFee'}}}]).toArray()]);
-  return json(200,{data:{users:userCount,organizers,events:eventCount,live,tickets:sold,checkedIn,refunds,revenue:(money[0]?.total||0)/100,fees:(money[0]?.fees||0)/100}});
+  const [userCount,organizers,eventCount,live,sold,checkedIn,refunds,money]=await Promise.all([users.countDocuments({}),users.countDocuments({role:'organizer'}),events.countDocuments({}),events.countDocuments({status:'published'}),tickets.countDocuments({}),tickets.countDocuments({status:'checked-in'}),payments.countDocuments({status:'needs_refund'}),payments.aggregate([{$match:{status:'success'}},{$group:{_id:null,total:{$sum:'$amount'}}}]).toArray()]);
+  return json(200,{data:{users:userCount,organizers,events:eventCount,live,tickets:sold,checkedIn,refunds,revenue:(money[0]?.total||0)/100}});
  }
  if(action==='admin-list'){
-  const types={events:[events,['title','organizerName','city'],['title','organizerName','city','date','status','ticketsSold']],users:[users,['name','email'],['name','email','role','status','createdAt','payout']],payments:[payments,['reference','buyerEmail'],['reference','buyerEmail','amount','quantity','status','reason','createdAt']]};
+  const types={events:[events,['title','organizerName','city'],['title','organizerName','city','date','status','ticketsSold']],users:[users,['name','email'],['name','email','role','status','createdAt']],payments:[payments,['reference','buyerEmail'],['reference','buyerEmail','amount','quantity','status','reason','createdAt']]};
   if(!Object.hasOwn(types,body.type))return json(400,{error:'Unknown list.'});
   const [col,searchable,shown]=types[body.type],page=Math.max(0,Math.floor(Number(body.page)||0));
-  const filter=searchFilter(body.q,searchable);if(body.type==='users'&&body.role==='organizer')filter.role='organizer';
-  if(body.type==='users'&&body.role==='attendee')filter.role='attendee';
-  if(body.type==='payments')filter.status={$in:['needs_refund','refunded','success']};
+  const filter=searchFilter(body.q,searchable);if(body.type==='payments')filter.status={$in:['needs_refund','refunded','success']};
   const rows=await col.find(filter).sort({createdAt:-1,_id:-1}).skip(page*ADMIN_PAGE).limit(ADMIN_PAGE+1).toArray();
   return json(200,{data:{rows:rows.slice(0,ADMIN_PAGE).map(r=>({id:String(r._id),...Object.fromEntries(shown.map(k=>[k,r[k]]))})),more:rows.length>ADMIN_PAGE}});
  }
@@ -174,7 +126,7 @@ async function adminAction(database,adminId,action,body){
   if(userId===adminId)return json(400,{error:'You cannot change your own account.'});
   const set={status,updatedAt:new Date(),moderatedBy:adminId};if(status==='removed')Object.assign(set,{name:'Removed user',email:''});
   // Removed is final, and admin accounts can only be changed in the database.
-  const r=await users.updateOne({_id:userId,role:{$ne:'admin'},status:{$ne:'removed'}},{$set:set,...(status==='removed'?{$unset:{payout:''}}:{})});
+  const r=await users.updateOne({_id:userId,role:{$ne:'admin'},status:{$ne:'removed'}},{$set:set});
   if(!r.matchedCount)return json(404,{error:'User not found, already removed, or is an admin.'});
   // Blocking or removing an organiser takes their events off sale; reactivating puts back only those.
   if(status==='blocked'||status==='removed')await events.updateMany({organizerUid:userId,status:'published'},{$set:{status:'cancelled',hiddenWithAccount:true}});
@@ -197,7 +149,6 @@ export async function handler(event){if(event.httpMethod==='OPTIONS')return json
  const profile=()=>user?users.findOne({_id:user.id}):null;
  if(user){const standing=(await (await db()).collection('users').findOne({_id:user.id}))?.status;if(STATUS_MESSAGE[standing]&&!(standing==='suspended'&&SUSPENDED_CAN.includes(action)))return json(403,{error:STATUS_MESSAGE[standing],code:standing});}
  if(String(action).startsWith('admin-')){if(!user)return json(401,{error:'Sign in required.'});if((await profile())?.role!=='admin')return json(403,{error:'Admin access only.'});return await adminAction(database,user.id,action,body);}
- if(['bank-list','bank-lookup','bank-save'].includes(action)){if(!user)return json(401,{error:'Sign in required.'});return await bankAction(users,user,action,body);}
  if(action==='profile'){if(!user)return json(401,{error:'Sign in required.'});return json(200,{data:await profile()});}
  if(action==='profile-upsert'){if(!user)return json(401,{error:'Sign in required.'});const p={_id:user.id,uid:user.id,email:user.email,name:String(body.name||user.email?.split('@')[0]||'TicketR user').slice(0,100),role:'attendee',createdAt:new Date()};await users.updateOne({_id:user.id},{$setOnInsert:p},{upsert:true});return json(200,{data:await profile()});}
  if(action==='onboard'){
@@ -212,7 +163,7 @@ export async function handler(event){if(event.httpMethod==='OPTIONS')return json
  }
  if(action==='profile-update'){if(!user)return json(401,{error:'Sign in required.'});const name=String(body.data?.name||'').trim();if(!name||name.length>100)return json(400,{error:'Enter a valid name.'});const existing=await profile();if(!existing)return json(409,{error:'Complete account setup before editing your profile.'});await users.updateOne({_id:user.id},{$set:{name,updatedAt:new Date()}});return json(200,{data:await profile()});}
  if(action==='cloudinary-sign'){if(!user)return json(401,{error:'Sign in required.'});const p=await profile();if(!isOrganizer(p))return json(403,{error:'Organizer account required.'});cloudinary.config({cloud_name:process.env.CLOUDINARY_CLOUD_NAME,api_key:process.env.CLOUDINARY_API_KEY,api_secret:process.env.CLOUDINARY_API_SECRET});const timestamp=Math.round(Date.now()/1000),folder=`ticketr/events/${user.id}`;return json(200,{data:{cloudName:process.env.CLOUDINARY_CLOUD_NAME,apiKey:process.env.CLOUDINARY_API_KEY,timestamp,folder,signature:cloudinary.utils.api_sign_request({folder,timestamp},process.env.CLOUDINARY_API_SECRET)}});}
- if(action==='event-create'){if(!user)return json(401,{error:'Sign in required.'});const p=await profile();if(!isOrganizer(p))return json(403,{error:'Organizer account required.'});const e=cleanEvent(body.event||{});if(!e)return json(400,{error:'Add a title, a date and valid ticket types (price 0 or more, whole quantity of 1 or more).'});if((e.ticketTypes||[]).some(t=>Number(t.price)>0)){if(!p.payout)return json(400,{error:'Add your bank account on your profile before selling paid tickets.'});if(e.ticketTypes.some(t=>Number(t.price)>0&&Number(t.price)*100<MIN_PAID_KOBO))return json(400,{error:'Paid tickets must cost at least NGN 200.'});}const record={...e,organizerUid:user.id,organizerName:p.name,status:'published',ticketsSold:0,ticketTypeSold:{},createdAt:new Date(),updatedAt:new Date()};const result=await events.insertOne(record);return json(200,{data:{id:String(result.insertedId)}});}
+ if(action==='event-create'){if(!user)return json(401,{error:'Sign in required.'});const p=await profile();if(!isOrganizer(p))return json(403,{error:'Organizer account required.'});const e=cleanEvent(body.event||{});if(!e)return json(400,{error:'Add a title, a date and valid ticket types (price 0 or more, whole quantity of 1 or more).'});const record={...e,organizerUid:user.id,organizerName:p.name,status:'published',ticketsSold:0,ticketTypeSold:{},createdAt:new Date(),updatedAt:new Date()};const result=await events.insertOne(record);return json(200,{data:{id:String(result.insertedId)}});}
  if(action==='event-update'){
   if(!user)return json(401,{error:'Sign in required.'});
   const p=await profile();if(!isOrganizer(p))return json(403,{error:'Organizer account required.'});
@@ -253,12 +204,8 @@ export async function handler(event){if(event.httpMethod==='OPTIONS')return json
   }
   if(!process.env.PAYSTACK_SECRET_KEY)return json(500,{error:'Paystack is not configured on the server.'});
   const reference=`TR-${user.id.slice(0,8)}-${Date.now()}-${randomBytes(4).toString('hex')}`;const amount=Math.round(price*attendees.length*100);const buyer=await profile();
-  if(amount<MIN_PAID_KOBO)return json(400,{error:'The minimum paid order is NGN 200.'});
-  const organiser=await users.findOne({_id:e.organizerUid});
-  if(!organiser?.payout)return json(409,{error:'The organiser cannot receive payments yet. Please try again later.'});
-  const split={subaccount:await subaccountFor(users,organiser),transaction_charge:platformFee(amount,attendees.length),bearer:'subaccount'};
-  await payments.insertOne({reference,uid:user.id,eventId:body.eventId,ticketTypeId:tier.id,attendees,quantity:attendees.length,amount,platformFee:split.transaction_charge,organizerUid:e.organizerUid,buyerEmail:user.email,status:'initialized',createdAt:new Date()});
-  const data=await paystack('/transaction/initialize',{email:user.email,amount,currency:'NGN',reference,...split,callback_url:`${baseUrlOf(event)}/html/payment-success.html`,metadata:{uid:user.id,eventId:body.eventId,ticketTypeId:tier.id,ticketTypeName:tier.name,eventTitle:e.title,attendees,quantity:attendees.length}});
+  await payments.insertOne({reference,uid:user.id,eventId:body.eventId,ticketTypeId:tier.id,attendees,quantity:attendees.length,amount,buyerEmail:user.email,status:'initialized',createdAt:new Date()});
+  const data=await paystack('/transaction/initialize',{email:user.email,amount,currency:'NGN',reference,callback_url:`${baseUrlOf(event)}/html/payment-success.html`,metadata:{uid:user.id,eventId:body.eventId,ticketTypeId:tier.id,ticketTypeName:tier.name,eventTitle:e.title,attendees,quantity:attendees.length}});
   return json(200,{data:{authorizationUrl:data.authorization_url,reference}});
  }
  if(action==='payment-verify'){
@@ -272,14 +219,6 @@ export async function handler(event){if(event.httpMethod==='OPTIONS')return json
   const access=String(body.accessKey||'');const authorized=(user&&t.ownerUid===user.id)||(access&&t.accessHash&&sha(access)===t.accessHash);if(!authorized)return json(403,{error:'This ticket link is invalid. Open the ticket from the email sent to its attendee.'});
   if(t.status!=='valid'||t.checkedIn)return json(409,{error:'This ticket has already been checked in or is no longer valid.'});
   let entryCode=t.entryCode;if(!entryCode){entryCode=await uniqueEntryCode(tickets);await tickets.updateOne({_id:id,status:'valid',checkedIn:false,entryCode:{$exists:false}},{$set:{entryCode}});}let qrToken=t.qrToken;if(!qrToken){await tickets.updateOne({_id:id,qrToken:{$exists:false}},{$set:{qrToken:randomBytes(16).toString('hex').toUpperCase()}});qrToken=(await tickets.findOne({_id:id})).qrToken;}return json(200,{data:{qrPayload:`TRQR:${String(t._id)}:${qrToken}`,entryCode,ticket:{id:String(t._id),eventTitle:t.eventTitle,eventDate:t.eventDate,eventVenue:t.eventVenue,ownerName:t.ownerName,ownerEmail:t.ownerEmail,ticketTypeName:t.ticketTypeName}}});
- }
- if(action==='organizer-earnings'){
-  if(!user)return json(401,{error:'Sign in required.'});if(!isOrganizer(await profile()))return json(403,{error:'Organizer account required.'});
-  const rows=await payments.find({organizerUid:user.id,status:'success'}).toArray(),byEvent={};let total=0;
-  // Only split payments carry a platformFee: what is left after both fees went to the organiser's bank.
-  for(const p of rows){if(p.platformFee===undefined)continue;const share=p.amount-p.platformFee-(p.paystackFee||0);total+=share;byEvent[p.eventId]=(byEvent[p.eventId]||0)+share;}
-  for(const id in byEvent)byEvent[id]/=100;
-  return json(200,{data:{total:total/100,byEvent}});
  }
  if(action==='organizer-tickets'){if(!user)return json(401,{error:'Sign in required.'});const p=await profile();if(!isOrganizer(p))return json(403,{error:'Organizer account required.'});const own=await events.find({organizerUid:user.id}).project({_id:1}).toArray();const ids=own.map(x=>String(x._id));if(!ids.length)return json(200,{data:[]});const rows=await tickets.find({eventId:{$in:ids}}).sort({createdAt:-1}).limit(100).toArray();return json(200,{data:rows.map(x=>({...x,id:String(x._id)}))});}
  if(action==='ticket-checkin'){
