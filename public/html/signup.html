@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="theme-color" content="#111110"><title>Create account — ticketR</title>
+  <link rel="stylesheet" href="../css/app.css">
+<meta name="description" content="Discover concerts, parties, festivals, conferences and experiences with ticketR. Find your next event and get your ticket.">
+<meta name="application-name" content="ticketR">
+<meta name="author" content="Creovah">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="ticketR">
+<meta property="og:title" content="Create account — ticketR">
+<meta property="og:description" content="Discover concerts, parties, festivals, conferences and experiences with ticketR. Find your next event and get your ticket.">
+<meta property="og:image" content="https://ticketr.onrender.com/assets/ticketR-social.png">
+<meta property="og:image:width" content="1728">
+<meta property="og:image:height" content="1024">
+<meta property="og:url" content="https://ticketr.onrender.com/html/signup.html">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Create account — ticketR">
+<meta name="twitter:description" content="Discover concerts, parties, festivals, conferences and experiences with ticketR. Find your next event and get your ticket.">
+<meta name="twitter:image" content="https://ticketr.onrender.com/assets/ticketR-social.png">
+<link rel="icon" type="image/png" href="../assets/ticketR-logo.png">
+<link rel="apple-touch-icon" href="../assets/ticketR-logo.png"><link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700;800&family=Space+Grotesk:wght@400;500;600;700&family=Space+Mono:wght@400;700&display=swap" rel="stylesheet"><link rel="stylesheet" href="../css/theme.css"><script type="module" src="/js/guard.js"></script></head>
+<body>
+  <header class="app-header shell"><a class="logo" href="../index.html"><img src="../assets/ticketR-logo.png" alt="ticketR" class="brand-logo-image"></a><nav class="app-nav"><a href="events.html">Events</a><a href="login.html">Sign in</a></nav></header>
+  <main class="shell page">
+    <div class="auth-wrap">
+      <p class="eyebrow">GET STARTED</p><h1>Create an <em>account.</em></h1><p class="lead">One account for your tickets and events.</p>
+      <div id="firebase-notice" class="notice hidden">Supabase is not configured. Add your project URL and anon key in <code>js/config.js</code>.</div>
+      <button class="google-button" id="google-signin" type="button"><img class="google-mark" src="https://www.gstatic.com/firebasejs/ui/2.0.0/images/auth/google.svg" alt="" width="20" height="20"> Continue with Google</button>
+      <div class="auth-divider"><span>or sign up with email</span></div>
+      <form class="auth-form" id="auth-form" data-mode="signup">
+        <label>Your name<input class="field" id="name" autocomplete="name" required placeholder="Full name"></label>
+        <label>Email address<input class="field" id="email" type="email" autocomplete="email" required placeholder="you@example.com"></label>
+        <label>Password<input class="field" id="password" type="password" autocomplete="new-password" required minlength="6" placeholder="At least 6 characters"></label>
+        <label class="legal-consent"><input type="checkbox" id="legal-consent" required> <span>I agree to the <a href="terms.html" target="_blank" rel="noopener">Terms of Service</a> and acknowledge the <a href="privacy.html" target="_blank" rel="noopener">Privacy Policy</a>.</span></label>
+        <button class="button" type="submit">Create account ↗</button>
+      </form>
+      <p class="form-note"><a href="terms.html">Terms</a> · <a href="privacy.html">Privacy</a></p>
+      <p class="form-note">Already have an account? <a href="login.html">Sign in</a></p>
+    </div>
+  </main><footer class="app-footer shell"><span class="brand-credit">A <strong>Creovah</strong> product</span></footer>
+  <script type="module" src="../js/app.js"></script>
+</body>
+</html>
