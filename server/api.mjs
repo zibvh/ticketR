@@ -102,45 +102,70 @@ function cleanEvent(input){
 // Account standing. 'suspended' is read-only; 'blocked' and 'removed' cannot use the account at all.
 const STATUS_MESSAGE={suspended:'Your account is suspended. You can view your tickets, but you cannot buy, create or manage anything.',blocked:'Your account has been blocked. Contact support.',removed:'This account has been removed.'};
 const SUSPENDED_CAN=['profile','get','list','ticket-token','payment-verify','organizer-tickets','organizer-earnings'];
-// Payout bank accounts. NUBAN checksum narrows the possible banks locally;
-// Paystack verifies the selected bank/account name and creates the payout subaccount.
+// Payout bank accounts. Bank prediction runs in the browser using
+// Blockroll's nuban-prediction algorithm. Paystack supplies supported bank
+// codes, resolves the account name, and creates the organiser subaccount.
 let bankCache;
 async function bankList(){
- if(!bankCache){const rows=await paystack('/bank?country=nigeria&currency=NGN&perPage=100');bankCache=rows.filter(b=>b.active!==false).map(b=>({code:String(b.code),name:b.name}));}
+ if(!bankCache){
+  const all=[];
+  for(let page=1;page<=10;page++){
+   const rows=await paystack(`/bank?country=nigeria&currency=NGN&perPage=100&page=${page}`);
+   all.push(...rows);
+   if(rows.length<100)break;
+  }
+  const seen=new Set();
+  bankCache=all
+   .filter(b=>b.active!==false)
+   .map(b=>({code:String(b.code),name:b.name}))
+   .filter(b=>{if(seen.has(b.code))return false;seen.add(b.code);return true;});
+ }
  return bankCache;
-}
-function isNubanMatch(accountNumber,bankCode){
- if(!/^\d{10}$/.test(accountNumber)||!/^\d{3}$/.test(String(bankCode)))return false;
- const digits=String(bankCode)+accountNumber.slice(0,9);
- const weights=[3,7,3,3,7,3,3,7,3,3,7,3];
- const total=[...digits].reduce((sum,d,i)=>sum+Number(d)*weights[i],0);
- return String((10-(total%10))%10)===accountNumber[9];
 }
 async function resolveAccount(accountNumber,bankCode){
  const banks=await bankList();
  const bank=banks.find(b=>b.code===String(bankCode));
- if(!bank||!isNubanMatch(accountNumber,String(bankCode)))throw new Error('That account number does not match the selected bank. Choose another bank and try again.');
+ if(!bank)throw new Error('Choose a bank supported by Paystack.');
  const result=await paystack(`/bank/resolve?account_number=${encodeURIComponent(accountNumber)}&bank_code=${encodeURIComponent(bank.code)}`);
- if(!result?.account_name)throw new Error('We could not verify that account with the selected bank. Check the bank and account number.');
- return {bankCode:bank.code,bankName:bank.name,accountName:String(result.account_name).trim(),accountNumber};
+ if(!result?.account_name)throw new Error('Paystack could not verify this account. Check the bank and account number.');
+ return {
+  bankCode:bank.code,
+  bankName:bank.name,
+  accountName:String(result.account_name).trim(),
+  accountNumber
+ };
 }
 async function bankAction(users,user,action,body){
- const me=await users.findOne({_id:user.id});if(!isOrganizer(me))return json(403,{error:'Organizer account required.'});
+ const me=await users.findOne({_id:user.id});
+ if(!isOrganizer(me))return json(403,{error:'Organizer account required.'});
  if(action==='bank-list')return json(200,{data:await bankList()});
- const accountNumber=String(body.accountNumber||'');if(!/^\d{10}$/.test(accountNumber))return json(400,{error:'Enter a 10-digit account number.'});
- const hour=Math.floor(Date.now()/3600000),used=me.bankLookups?.hour===hour?me.bankLookups.count:0;
- if(used>=30)return json(429,{error:'Too many lookups. Try again in an hour.'});
+
+ const accountNumber=String(body.accountNumber||'');
+ if(!/^\\d{10}$/.test(accountNumber))return json(400,{error:'Enter a 10-digit account number.'});
+
+ const hour=Math.floor(Date.now()/3600000);
+ const used=me.bankLookups?.hour===hour?me.bankLookups.count:0;
+ if(used>=30)return json(429,{error:'Too many account verifications. Try again in an hour.'});
  await users.updateOne({_id:user.id},{$set:{bankLookups:{hour,count:used+1}}});
- if(action==='bank-lookup'){
-  const banks=await bankList();
-  const matches=banks.filter(b=>isNubanMatch(accountNumber,b.code)).map(b=>({bankCode:b.code,bankName:b.name}));
-  return json(200,{data:{matches}});
- }
+
  const bankCode=String(body.bankCode||'');
- let verified;try{verified=await resolveAccount(accountNumber,bankCode);}catch(error){return json(422,{error:error.message||'We could not verify that account.'});}
+ let verified;
+ try{
+  verified=await resolveAccount(accountNumber,bankCode);
+ }catch(error){
+  return json(422,{error:error.message||'We could not verify that account.'});
+ }
+
  if(action==='bank-verify')return json(200,{data:verified});
+
  const payout={...verified,confirmedAt:new Date()};
- const account=await paystack('/subaccount',{business_name:payout.accountName,settlement_bank:payout.bankCode,bank_code:payout.bankCode,account_number:accountNumber,percentage_charge:2});
+ const account=await paystack('/subaccount',{
+  business_name:payout.accountName,
+  settlement_bank:payout.bankCode,
+  bank_code:payout.bankCode,
+  account_number:accountNumber,
+  percentage_charge:2
+ });
  payout.subaccountCode=account.subaccount_code;
  await users.updateOne({_id:user.id},{$set:{payout,updatedAt:new Date()}});
  return json(200,{data:payout});
