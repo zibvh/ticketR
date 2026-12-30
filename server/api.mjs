@@ -102,33 +102,44 @@ function cleanEvent(input){
 // Account standing. 'suspended' is read-only; 'blocked' and 'removed' cannot use the account at all.
 const STATUS_MESSAGE={suspended:'Your account is suspended. You can view your tickets, but you cannot buy, create or manage anything.',blocked:'Your account has been blocked. Contact support.',removed:'This account has been removed.'};
 const SUSPENDED_CAN=['profile','get','list','ticket-token','payment-verify','organizer-tickets','organizer-earnings'];
-// Payout bank accounts. Always resolve against the bank explicitly selected by the organiser.
+// Payout bank accounts. NUBAN checksum narrows the possible banks locally;
+// Paystack verifies the selected bank/account name and creates the payout subaccount.
 let bankCache;
 async function bankList(){
  if(!bankCache){const rows=await paystack('/bank?country=nigeria&currency=NGN&perPage=100');bankCache=rows.filter(b=>b.active!==false).map(b=>({code:String(b.code),name:b.name}));}
  return bankCache;
 }
-async function resolveAccount(accountNumber,bank){
- try{const d=await paystack(`/bank/resolve?account_number=${accountNumber}&bank_code=${encodeURIComponent(bank.code)}`);return {bankCode:bank.code,bankName:bank.name,accountName:d.account_name};}
- catch{return null;}
+function isNubanMatch(accountNumber,bankCode){
+ if(!/^\d{10}$/.test(accountNumber)||!/^\d{3}$/.test(String(bankCode)))return false;
+ const digits=String(bankCode)+accountNumber.slice(0,9);
+ const weights=[3,7,3,3,7,3,3,7,3,3,7,3];
+ const total=[...digits].reduce((sum,d,i)=>sum+Number(d)*weights[i],0);
+ return String((10-(total%10))%10)===accountNumber[9];
+}
+async function resolveAccount(accountNumber,bankCode){
+ const banks=await bankList();
+ const bank=banks.find(b=>b.code===String(bankCode));
+ if(!bank||!isNubanMatch(accountNumber,String(bankCode)))throw new Error('That account number does not match the selected bank. Choose another bank and try again.');
+ const result=await paystack(`/bank/resolve?account_number=${encodeURIComponent(accountNumber)}&bank_code=${encodeURIComponent(bank.code)}`);
+ if(!result?.account_name)throw new Error('We could not verify that account with the selected bank. Check the bank and account number.');
+ return {bankCode:bank.code,bankName:bank.name,accountName:String(result.account_name).trim(),accountNumber};
 }
 async function bankAction(users,user,action,body){
  const me=await users.findOne({_id:user.id});if(!isOrganizer(me))return json(403,{error:'Organizer account required.'});
  if(action==='bank-list')return json(200,{data:await bankList()});
  const accountNumber=String(body.accountNumber||'');if(!/^\d{10}$/.test(accountNumber))return json(400,{error:'Enter a 10-digit account number.'});
- // Limit lookups so the form cannot be used to collect other people's names.
  const hour=Math.floor(Date.now()/3600000),used=me.bankLookups?.hour===hour?me.bankLookups.count:0;
- if(used>=20)return json(429,{error:'Too many lookups. Try again in an hour.'});
+ if(used>=30)return json(429,{error:'Too many lookups. Try again in an hour.'});
  await users.updateOne({_id:user.id},{$set:{bankLookups:{hour,count:used+1}}});
- const banks=await bankList(),chosen=banks.find(b=>b.code===String(body.bankCode));
- if(body.bankCode&&!chosen)return json(400,{error:'Choose a bank from the list.'});
- if(!chosen)return json(400,{error:'Select your bank before checking the account number.'});
- const matches=(await Promise.all([resolveAccount(accountNumber,chosen)])).filter(Boolean);
- if(action==='bank-lookup')return json(200,{data:{matches}});
- if(!chosen||!matches.length)return json(400,{error:'That account could not be confirmed.'});
- // The holder name always comes from Paystack, never from the browser.
- const payout={...matches[0],accountNumber,confirmedAt:new Date()};
- // Created before saving, so an account Paystack will not pay into is never stored.
+ if(action==='bank-lookup'){
+  const banks=await bankList();
+  const matches=banks.filter(b=>isNubanMatch(accountNumber,b.code)).map(b=>({bankCode:b.code,bankName:b.name}));
+  return json(200,{data:{matches}});
+ }
+ const bankCode=String(body.bankCode||'');
+ let verified;try{verified=await resolveAccount(accountNumber,bankCode);}catch(error){return json(422,{error:error.message||'We could not verify that account.'});}
+ if(action==='bank-verify')return json(200,{data:verified});
+ const payout={...verified,confirmedAt:new Date()};
  const account=await paystack('/subaccount',{business_name:payout.accountName,settlement_bank:payout.bankCode,bank_code:payout.bankCode,account_number:accountNumber,percentage_charge:2});
  payout.subaccountCode=account.subaccount_code;
  await users.updateOne({_id:user.id},{$set:{payout,updatedAt:new Date()}});
@@ -212,7 +223,7 @@ export async function handler(event){if(event.httpMethod==='OPTIONS')return json
  const profile=()=>user?users.findOne({_id:user.id}):null;
  if(user){const standing=(await (await db()).collection('users').findOne({_id:user.id}))?.status;if(STATUS_MESSAGE[standing]&&!(standing==='suspended'&&SUSPENDED_CAN.includes(action)))return json(403,{error:STATUS_MESSAGE[standing],code:standing});}
  if(String(action).startsWith('admin-')){if(!user)return json(401,{error:'Sign in required.'});if((await profile())?.role!=='admin')return json(403,{error:'Admin access only.'});return await adminAction(database,user.id,action,body);}
- if(['bank-list','bank-lookup','bank-save'].includes(action)){if(!user)return json(401,{error:'Sign in required.'});return await bankAction(users,user,action,body);}
+ if(['bank-list','bank-lookup','bank-verify','bank-save'].includes(action)){if(!user)return json(401,{error:'Sign in required.'});return await bankAction(users,user,action,body);}
  if(action==='profile'){if(!user)return json(401,{error:'Sign in required.'});return json(200,{data:await profile()});}
  if(action==='profile-upsert'){if(!user)return json(401,{error:'Sign in required.'});const p={_id:user.id,uid:user.id,email:user.email,name:String(body.name||user.email?.split('@')[0]||'TicketR user').slice(0,100),role:'attendee',createdAt:new Date()};await users.updateOne({_id:user.id},{$setOnInsert:p},{upsert:true});return json(200,{data:await profile()});}
  if(action==='onboard'){

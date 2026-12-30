@@ -102,3 +102,8 @@ In Paystack test mode, the sample account is 1000000001 with bank code 057 (Zeni
 5. Add the full JSON contents as the Render environment variable `FIREBASE_SERVICE_ACCOUNT_JSON`. Keep this value on the server only; never put it in the public website files.
 
 The Firebase web app settings are already in `public/js/config.js`. The backend verifies Firebase sign-in tokens before allowing account and organiser actions.
+
+
+### Nigerian bank account lookup
+
+Bank selection uses the NUBAN checksum locally to show possible matching banks. The organiser selects their bank, then Paystack verifies the account name and creates the payout subaccount. No NUBAPI token is required.
