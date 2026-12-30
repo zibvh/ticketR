@@ -52,17 +52,17 @@
 <span class="account-hero-index">02 / EARNINGS</span>
 </section>
 <section class="payout hidden" id="payout">
+<div class="notice hidden" id="payout-onboarding-note"><strong>One last setup step.</strong><p>Add the bank account where your event earnings should go. You can also skip this and set it up later.</p></div>
 <p class="eyebrow">PAYOUTS</p><h2>Bank account<em>.</em></h2>
 <p class="muted">Ticket money is paid into this account automatically. ticketR keeps 2% + ₦100 per order (plus about ₦33 for each extra ticket in it), and Paystack's charge also comes out of your share.</p>
 <div id="payout-saved" class="payout-card hidden"></div>
 <form id="payout-form" class="form-stack">
-<label for="account-number">Account number</label><input class="field" id="account-number" inputmode="numeric" autocomplete="off" maxlength="10" placeholder="10 digits">
+<label for="bank-select">Bank</label><select class="field" id="bank-select" required><option value="">Loading banks…</option></select><label for="account-number">Account number</label><input class="field" id="account-number" inputmode="numeric" autocomplete="off" maxlength="10" placeholder="10 digits">
 <p class="muted" id="payout-status" role="status"></p>
 <div id="payout-matches"></div>
-<button class="link-button" type="button" id="pick-bank">Not listed? Choose your bank</button>
-<select class="field hidden" id="bank-select" aria-label="Bank"></select>
+
 <button class="button button-primary hidden" type="submit" id="payout-confirm">Yes, this is my account</button>
-</form></section>
+<a class="text-link" href="dashboard.html">Skip for now · Go to dashboard ↗</a></form></section>
 </section>
 </div>
 </main>

@@ -71,18 +71,24 @@ export async function ensureProfile(user) { return user ? api('profile') : null;
 export async function getExistingProfile() { return auth.currentUser ? api('profile') : null; }
 export async function getCurrentProfile() { return auth.currentUser ? ensureProfile(auth.currentUser) : null; }
 export async function completeOnboarding(user, displayName, role) { if (!user) throw new Error('Please sign in.'); return api('onboard', { name: displayName, role }); }
-export async function createEventRecord(data, posterFile) {
-  let posterUrl = '', posterPublicId = '';
-  if (posterFile) {
-    if (posterFile.size > 5 * 1024 * 1024) throw new Error('Poster must be under 5MB.');
+export async function createEventRecord(data, posterFile, bannerFile, options = {}) {
+  const uploadImage = async file => {
+    if (!file) return '';
+    if (file.size > 8 * 1024 * 1024) throw new Error('Event images must be under 8MB each.');
     const signed = await api('cloudinary-sign', { folder: `ticketr/events/${auth.currentUser.uid}` });
-    const form = new FormData(); form.append('file', posterFile); form.append('api_key', signed.apiKey);
+    const form = new FormData(); form.append('file', file); form.append('api_key', signed.apiKey);
     form.append('timestamp', signed.timestamp); form.append('signature', signed.signature); form.append('folder', signed.folder);
     const response = await fetch(`https://api.cloudinary.com/v1_1/${signed.cloudName}/image/upload`, { method: 'POST', body: form });
-    const result = await response.json(); if (!response.ok) throw new Error(result.error?.message || 'Poster upload failed.');
-    posterUrl = result.secure_url; posterPublicId = result.public_id;
-  }
-  return api('event-create', { event: { ...data, posterUrl, posterPublicId } });
+    const result = await response.json(); if (!response.ok) throw new Error(result.error?.message || 'Image upload failed.');
+    return result.secure_url;
+  };
+  const [posterUrl, bannerUrl] = await Promise.all([uploadImage(posterFile), uploadImage(bannerFile)]);
+  const event = { ...data, ...(posterUrl ? { posterUrl } : {}), ...(bannerUrl ? { bannerUrl } : {}) };
+  let result;
+  if (options.draft) result = await api('event-draft-save', { event, eventId: options.eventId });
+  else if (options.publishDraft && options.eventId) result = await api('event-draft-publish', { eventId: options.eventId });
+  else result = await api('event-create', { event });
+  return { ...result, posterUrl: event.posterUrl || '', bannerUrl: event.bannerUrl || '' };
 }
 export async function registerFreeTicket(eventId, ticketTypeId) { return api('ticket-free', { eventId, ticketTypeId }); }
 export const ref = () => ({}), uploadBytes = async () => { throw new Error('Use the signed Cloudinary upload flow.'); }, getDownloadURL = async () => '', storage = {};

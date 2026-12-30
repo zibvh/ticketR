@@ -96,22 +96,18 @@ function cleanEvent(input){
  const list=Array.isArray(input.ticketTypes)?input.ticketTypes:[];if(!list.length||list.length>20)return null;
  const ticketTypes=list.map((t,i)=>({id:`tier-${i+1}`,name:String(t?.name||'').trim().slice(0,100),price:Number(t?.price),quantity:Number(t?.quantity)}));
  if(ticketTypes.some(t=>!t.name||!Number.isFinite(t.price)||t.price<0||!Number.isInteger(t.quantity)||t.quantity<1))return null;
- const poster=String(input.posterUrl||'');
- return {...out,ticketTypes,capacity:ticketTypes.reduce((n,t)=>n+t.quantity,0),posterUrl:/^https:\/\/res\.cloudinary\.com\/[^'"()\s\\]+$/.test(poster)?poster:'',posterPublicId:String(input.posterPublicId||'').slice(0,300)};
+ const poster=String(input.posterUrl||''),banner=String(input.bannerUrl||'');
+ return {...out,ticketTypes,capacity:ticketTypes.reduce((n,t)=>n+t.quantity,0),posterUrl:/^https:\/\/res\.cloudinary\.com\/[^'"()\s\\]+$/.test(poster)?poster:'',posterPublicId:String(input.posterPublicId||'').slice(0,300),bannerUrl:/^https:\/\/res\.cloudinary\.com\/[^'"()\s\\]+$/.test(banner)?banner:'',bannerPublicId:String(input.bannerPublicId||'').slice(0,300)};
 }
 // Account standing. 'suspended' is read-only; 'blocked' and 'removed' cannot use the account at all.
 const STATUS_MESSAGE={suspended:'Your account is suspended. You can view your tickets, but you cannot buy, create or manage anything.',blocked:'Your account has been blocked. Contact support.',removed:'This account has been removed.'};
 const SUSPENDED_CAN=['profile','get','list','ticket-token','payment-verify','organizer-tickets','organizer-earnings'];
-// Payout bank accounts. Paystack needs a bank code to resolve a number, so we try the likely banks.
+// Payout bank accounts. Always resolve against the bank explicitly selected by the organiser.
 let bankCache;
 async function bankList(){
  if(!bankCache){const rows=await paystack('/bank?country=nigeria&currency=NGN&perPage=100');bankCache=rows.filter(b=>b.active!==false).map(b=>({code:String(b.code),name:b.name}));}
  return bankCache;
 }
-// NUBAN check digit: rules out most traditional banks without calling Paystack.
-const nubanFits=(code,account)=>/^\d{3}$/.test(code)&&(10-[...(code+account.slice(0,9))].reduce((n,d,i)=>n+Number(d)*[3,7,3][i%3],0)%10)%10===Number(account[9]);
-// Fintech accounts do not follow that rule, so they are always tried.
-const FINTECH=/opay|paycom|palmpay|moniepoint|kuda/i;
 async function resolveAccount(accountNumber,bank){
  try{const d=await paystack(`/bank/resolve?account_number=${accountNumber}&bank_code=${encodeURIComponent(bank.code)}`);return {bankCode:bank.code,bankName:bank.name,accountName:d.account_name};}
  catch{return null;}
@@ -126,8 +122,8 @@ async function bankAction(users,user,action,body){
  await users.updateOne({_id:user.id},{$set:{bankLookups:{hour,count:used+1}}});
  const banks=await bankList(),chosen=banks.find(b=>b.code===String(body.bankCode));
  if(body.bankCode&&!chosen)return json(400,{error:'Choose a bank from the list.'});
- const candidates=chosen?[chosen]:[...banks.filter(b=>FINTECH.test(b.name)),...banks.filter(b=>!FINTECH.test(b.name)&&nubanFits(b.code,accountNumber))].slice(0,12);
- const matches=(await Promise.all(candidates.map(b=>resolveAccount(accountNumber,b)))).filter(Boolean);
+ if(!chosen)return json(400,{error:'Select your bank before checking the account number.'});
+ const matches=(await Promise.all([resolveAccount(accountNumber,chosen)])).filter(Boolean);
  if(action==='bank-lookup')return json(200,{data:{matches}});
  if(!chosen||!matches.length)return json(400,{error:'That account could not be confirmed.'});
  // The holder name always comes from Paystack, never from the browser.
@@ -231,6 +227,10 @@ export async function handler(event){if(event.httpMethod==='OPTIONS')return json
  }
  if(action==='profile-update'){if(!user)return json(401,{error:'Sign in required.'});const name=String(body.data?.name||'').trim();if(!name||name.length>100)return json(400,{error:'Enter a valid name.'});const existing=await profile();if(!existing)return json(409,{error:'Complete account setup before editing your profile.'});await users.updateOne({_id:user.id},{$set:{name,updatedAt:new Date()}});return json(200,{data:await profile()});}
  if(action==='cloudinary-sign'){if(!user)return json(401,{error:'Sign in required.'});const p=await profile();if(!isOrganizer(p))return json(403,{error:'Organizer account required.'});cloudinary.config({cloud_name:process.env.CLOUDINARY_CLOUD_NAME,api_key:process.env.CLOUDINARY_API_KEY,api_secret:process.env.CLOUDINARY_API_SECRET});const timestamp=Math.round(Date.now()/1000),folder=`ticketr/events/${user.id}`;return json(200,{data:{cloudName:process.env.CLOUDINARY_CLOUD_NAME,apiKey:process.env.CLOUDINARY_API_KEY,timestamp,folder,signature:cloudinary.utils.api_sign_request({folder,timestamp},process.env.CLOUDINARY_API_SECRET)}});}
+ if(action==='event-draft-save'){if(!user)return json(401,{error:'Sign in required.'});const p=await profile();if(!isOrganizer(p))return json(403,{error:'Organizer account required.'});const e=cleanEvent(body.event||{});if(!e)return json(400,{error:'Add a title, date and at least one valid ticket type to save this draft.'});const now=new Date();let id=body.eventId; if(id){let oid;try{oid=new ObjectId(id);}catch{return json(400,{error:'Invalid draft.'});}const current=await events.findOne({_id:oid,organizerUid:user.id,status:'draft'});if(!current)return json(404,{error:'Draft not found.'});await events.updateOne({_id:oid,organizerUid:user.id},{$set:{...e,status:'draft',updatedAt:now}});}else{const result=await events.insertOne({...e,organizerUid:user.id,organizerName:p.name,status:'draft',ticketsSold:0,ticketTypeSold:{},createdAt:now,updatedAt:now});id=String(result.insertedId);}return json(200,{data:{id:String(id),status:'draft'}});}
+ if(action==='bookmark-list'){if(!user)return json(401,{error:'Sign in required.'});const p=await profile();if(isOrganizer(p))return json(403,{error:'Bookmarks are for event goer accounts.'});return json(200,{data:(p.bookmarks||[])});}
+ if(action==='bookmark-toggle'){if(!user)return json(401,{error:'Sign in required.'});const p=await profile();if(isOrganizer(p))return json(403,{error:'Organiser accounts cannot bookmark events.'});const id=String(body.eventId||'');let oid;try{oid=new ObjectId(id);}catch{return json(400,{error:'Invalid event.'});}const e=await events.findOne({_id:oid,status:'published'});if(!e)return json(404,{error:'Event not found.'});const current=Array.isArray(p.bookmarks)?p.bookmarks:[],has=current.includes(id),next=has?current.filter(x=>x!==id):[...current.filter(x=>typeof x==='string'),id].slice(-300);await users.updateOne({_id:user.id},{$set:{bookmarks:next,updatedAt:new Date()}});return json(200,{data:{bookmarked:!has,bookmarks:next}});}
+ if(action==='event-draft-publish'){if(!user)return json(401,{error:'Sign in required.'});const p=await profile();if(!isOrganizer(p))return json(403,{error:'Organizer account required.'});let oid;try{oid=new ObjectId(String(body.eventId));}catch{return json(400,{error:'Invalid draft.'});}const e=await events.findOne({_id:oid,organizerUid:user.id,status:'draft'});if(!e)return json(404,{error:'Draft not found.'});if((e.ticketTypes||[]).some(t=>Number(t.price)>0)){if(!p.payout)return json(400,{error:'Add your bank account before publishing paid tickets.'});if(e.ticketTypes.some(t=>Number(t.price)>0&&Number(t.price)*100<MIN_PAID_KOBO))return json(400,{error:'Paid tickets must cost at least NGN 200.'});}await events.updateOne({_id:oid,organizerUid:user.id,status:'draft'},{$set:{status:'published',updatedAt:new Date()}});return json(200,{data:{id:String(oid),status:'published'}});}
  if(action==='event-create'){if(!user)return json(401,{error:'Sign in required.'});const p=await profile();if(!isOrganizer(p))return json(403,{error:'Organizer account required.'});const e=cleanEvent(body.event||{});if(!e)return json(400,{error:'Add a title, a date and valid ticket types (price 0 or more, whole quantity of 1 or more).'});if((e.ticketTypes||[]).some(t=>Number(t.price)>0)){if(!p.payout)return json(400,{error:'Add your bank account on your profile before selling paid tickets.'});if(e.ticketTypes.some(t=>Number(t.price)>0&&Number(t.price)*100<MIN_PAID_KOBO))return json(400,{error:'Paid tickets must cost at least NGN 200.'});}const record={...e,organizerUid:user.id,organizerName:p.name,status:'published',ticketsSold:0,ticketTypeSold:{},createdAt:new Date(),updatedAt:new Date()};const result=await events.insertOne(record);return json(200,{data:{id:String(result.insertedId)}});}
  if(action==='event-update'){
   if(!user)return json(401,{error:'Sign in required.'});

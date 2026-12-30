@@ -443,3 +443,7 @@ h1,h2,h3{font-family:'Space Grotesk',sans-serif}
 }
 
 .account-main-v2,.account-main-v2 *{min-width:0}.account-main-v2{overflow:hidden}.account-main-v2 h1,.account-main-v2 h2,.account-main-v2 p{max-width:100%;overflow-wrap:anywhere}
+
+/* Event sharing, saving and organiser drafts */
+.event-card-main{display:block;color:inherit}.event-card-actions{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:0 16px 16px}.event-share-button,.event-bookmark-button{appearance:none;background:transparent;border:1px solid var(--line);color:var(--text);padding:9px 12px;font-size:.76rem;font-weight:700;cursor:pointer;transition:border-color .18s,background .18s}.event-share-button:hover,.event-bookmark-button:hover,.event-bookmark-button.is-bookmarked{border-color:var(--accent);color:var(--accent)}.event-social-actions{display:flex;flex-wrap:wrap;gap:10px;margin-top:24px}.event-form-actions{display:flex;flex-wrap:wrap;gap:12px}.event-form-actions .button{min-width:170px}.payout form>.text-link{display:inline-block;margin-top:10px;color:var(--accent);font-size:.82rem}.account-events-section+.account-events-section{margin-top:38px}
+@media(max-width:520px){.event-card-actions{padding:0 12px 12px}.event-share-button,.event-bookmark-button{padding:8px 9px;font-size:.72rem}.event-form-actions{display:grid;grid-template-columns:1fr}.event-form-actions .button{width:100%}}
