@@ -41,10 +41,22 @@ export async function signInWithPopup(options = {}) {
 async function api(action, payload = {}) {
   const user = auth.currentUser;
   const token = user ? await user.getIdToken() : null;
-  const response = await fetch('/api', { method: 'POST',
-    headers: { 'Content-Type': 'application/json', ...(token ? { Authorization: `Bearer ${token}` } : {}) },
-    body: JSON.stringify({ action, ...payload }) });
-  const result = await response.json();
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), 25000);
+  let response;
+  try {
+    response = await fetch('/api', { method: 'POST',
+      headers: { 'Content-Type': 'application/json', ...(token ? { Authorization: `Bearer ${token}` } : {}) },
+      body: JSON.stringify({ action, ...payload }), signal: controller.signal });
+  } catch (error) {
+    if (error?.name === 'AbortError') throw new Error('The request took too long. Check your connection and try again.');
+    throw new Error('Could not reach ticketR. Check your connection and try again.');
+  } finally {
+    clearTimeout(timeout);
+  }
+  let result;
+  try { result = await response.json(); }
+  catch { throw new Error('ticketR returned an unreadable response. Please try again.'); }
   if (!response.ok && ['suspended', 'blocked', 'removed'].includes(result.code)) accountNotice(result);
   if (!response.ok) throw new Error(result.error || 'Request failed.');
   return result.data;

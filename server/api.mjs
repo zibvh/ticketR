@@ -17,7 +17,19 @@ async function client(){if(!clientPromise){if(!process.env.MONGODB_URI)throw new
 async function db(){return (await client()).db(process.env.MONGODB_DB||'ticketr');}
 const json=(statusCode,data)=>({statusCode,headers:{'Content-Type':'application/json','Access-Control-Allow-Origin':'*','Access-Control-Allow-Headers':'Content-Type, Authorization','Access-Control-Allow-Methods':'POST, OPTIONS'},body:JSON.stringify(data)});
 const isOrganizer=p=>['organizer','admin'].includes(p?.role);
-async function paystack(path,body){const r=await fetch(`https://api.paystack.co${path}`,{method:body?'POST':'GET',headers:{Authorization:`Bearer ${process.env.PAYSTACK_SECRET_KEY}`,'Content-Type':'application/json'},...(body?{body:JSON.stringify(body)}:{})});const j=await r.json();if(!r.ok||!j.status)throw new Error(j.message||'Paystack request failed.');return j.data;}
+async function paystack(path,body){
+ const controller=new AbortController();
+ const timeout=setTimeout(()=>controller.abort(),12000);
+ try{
+  const r=await fetch(`https://api.paystack.co${path}`,{method:body?'POST':'GET',headers:{Authorization:`Bearer ${process.env.PAYSTACK_SECRET_KEY}`,'Content-Type':'application/json'},...(body?{body:JSON.stringify(body)}:{}),signal:controller.signal});
+  let j;try{j=await r.json();}catch{throw new Error('Paystack returned an unreadable response. Please try again.');}
+  if(!r.ok||!j.status)throw new Error(j.message||'Paystack request failed.');
+  return j.data;
+ }catch(error){
+  if(error?.name==='AbortError')throw new Error('Paystack took too long to respond. Please try again.');
+  throw error;
+ }finally{clearTimeout(timeout);}
+}
 const sha=value=>createHash('sha256').update(value).digest('hex');
 async function uniqueEntryCode(tickets){let code;do{code=randomBytes(6).toString('hex').toUpperCase();}while(await tickets.findOne({entryCode:code}));return code;}
 const mailEscape=value=>String(value??'').replace(/[&<>\"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','\"':'&quot;',"'":'&#39;'}[c]));
