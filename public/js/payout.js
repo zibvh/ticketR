@@ -26,6 +26,34 @@ verifyButton.className = 'button button-primary hidden';
 verifyButton.id = 'payout-verify';
 confirmButton.before(verifyButton);
 
+// Manual choice, for accounts the prediction misses (OPay and PalmPay numbers are often phone numbers).
+const pickButton = el('button', 'Bank not listed? Choose it');
+pickButton.type = 'button';
+pickButton.className = 'link-button hidden';
+const bankSelect = document.createElement('select');
+bankSelect.className = 'field hidden';
+bankSelect.setAttribute('aria-label', 'Bank');
+// The status line sits beside the buttons so errors are visible where the organiser tapped.
+verifyButton.before(pickButton, bankSelect, status);
+
+pickButton.addEventListener('click', () => {
+  if (!bankSelect.options.length) {
+    bankSelect.add(new Option('Select bank', ''));
+    [...bankOptions].sort((a, b) => a.name.localeCompare(b.name))
+      .forEach(bank => bankSelect.add(new Option(bank.name, bank.code)));
+  }
+  bankSelect.classList.remove('hidden');
+});
+
+bankSelect.addEventListener('change', () => {
+  selectedBankCode = bankSelect.value;
+  verified = null;
+  matches.querySelectorAll('input').forEach(radio => { radio.checked = false; });
+  confirmButton.classList.add('hidden');
+  verifyButton.classList.toggle('hidden', !selectedBankCode);
+  status.textContent = selectedBankCode ? 'Now tap Verify account.' : '';
+});
+
 function showSaved(payout) {
   const box = $('#payout-saved');
   box.replaceChildren(
@@ -43,6 +71,9 @@ function reset() {
   matches.replaceChildren();
   verifyButton.classList.add('hidden');
   confirmButton.classList.add('hidden');
+  pickButton.classList.add('hidden');
+  bankSelect.classList.add('hidden');
+  bankSelect.value = '';
 }
 
 function showCandidates(rows) {
@@ -50,7 +81,7 @@ function showCandidates(rows) {
   matches.replaceChildren();
 
   if (!rows.length) {
-    status.textContent = 'We couldn’t match this account number to a supported bank. Check the number and try again.';
+    status.textContent = 'We couldn’t match this account number to a supported bank. Check the number, or choose your bank below.';
     return;
   }
 
@@ -82,6 +113,7 @@ function showCandidates(rows) {
 
     radio.addEventListener('change', () => {
       selectedBankCode = radio.value;
+      bankSelect.value = '';
       verified = null;
       confirmButton.classList.add('hidden');
       verifyButton.classList.remove('hidden');
@@ -100,6 +132,7 @@ async function lookupLocally() {
   reset();
 
   if (input.value.length !== 10) return;
+  pickButton.classList.remove('hidden');
 
   status.textContent = 'Predicting the bank from your account number…';
 

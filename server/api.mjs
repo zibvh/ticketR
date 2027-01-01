@@ -153,7 +153,7 @@ async function bankAction(users,user,action,body){
  if(action==='bank-list')return json(200,{data:await bankList()});
 
  const accountNumber=String(body.accountNumber||'');
- if(!/^\\d{10}$/.test(accountNumber))return json(400,{error:'Enter a 10-digit account number.'});
+ if(!/^\d{10}$/.test(accountNumber))return json(400,{error:'Enter a 10-digit account number.'});
 
  const hour=Math.floor(Date.now()/3600000);
  const used=me.bankLookups?.hour===hour?me.bankLookups.count:0;
