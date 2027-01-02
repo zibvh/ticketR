@@ -65,6 +65,25 @@ async function createTickets(database,session,{e,eventId,tier,attendees,uid,buye
  return docs;
 }
 async function inTransaction(work){const session=(await client()).startSession();try{let out;await session.withTransaction(async()=>{out=await work(session);});return out;}finally{await session.endSession();}}
+// Sale notices for the organiser and the platform owner. A mail failure never affects the tickets.
+async function sendMail(to,subject,lines){
+ if(!to||!process.env.RESEND_API_KEY||!process.env.TICKETR_FROM_EMAIL)return;
+ try{
+  const r=await fetch('https://api.resend.com/emails',{method:'POST',headers:{Authorization:`Bearer ${process.env.RESEND_API_KEY}`,'Content-Type':'application/json'},body:JSON.stringify({from:process.env.TICKETR_FROM_EMAIL,to:[to],subject,html:`<div style="font-family:Arial,sans-serif;color:#171412">${lines.map(l=>`<p>${mailEscape(l)}</p>`).join('')}</div>`})});
+  if(!r.ok)console.error('Sale email failed',await r.text());
+ }catch(error){console.error('Sale email unavailable',error);}
+}
+async function emailSale(database,saved,e,paystackFee){
+ try{
+  const organiser=await database.collection('users').findOne({_id:e.organizerUid});
+  const naira=k=>`NGN ${(k/100).toLocaleString('en-NG',{minimumFractionDigits:2})}`;
+  const fee=saved.platformFee||0,sale=[`Event: ${e.title}`,`Tickets: ${saved.quantity}`,`Buyer paid: ${naira(saved.amount)}`,`Reference: ${saved.reference}`];
+  await Promise.all([
+   sendMail(organiser?.email,`New sale: ${e.title}`,[...sale,`Your share: ${naira(saved.amount-fee-paystackFee)}`]),
+   sendMail(process.env.PLATFORM_EMAIL,`ticketR fee: ${naira(fee)} from ${e.title}`,[...sale,`Your fee: ${naira(fee)}`])
+  ]);
+ }catch(error){console.error('Sale email unavailable',error);}
+}
 async function emailTickets(rows,baseUrl){const sent=await Promise.all(rows.map(t=>sendTicketEmail({...t,id:String(t._id)},accessKeyFor(String(t._id)),baseUrl)));return sent.filter(Boolean).length;}
 // Used by both the browser return and the Paystack webhook. Safe to call any number of times.
 async function fulfilPayment(database,reference,baseUrl){
@@ -87,6 +106,7 @@ async function fulfilPayment(database,reference,baseUrl){
    if(!claim.modifiedCount)return {fresh:false,rows:await tickets.find({paymentReference:reference},{session}).toArray()};
    return {fresh:true,rows:await createTickets(database,session,{e,eventId:saved.eventId,tier,attendees,uid:saved.uid,buyerName,buyerEmail,price:saved.amount/100/attendees.length,extra:{paymentReference:reference,paymentStatus:'success'}})};
   });
+  if(result.fresh)await emailSale(database,saved,e,Number(tx.fees||0));
   return {rows:result.rows,mailed:result.fresh?await emailTickets(result.rows,baseUrl):0};
  }catch(err){if(err instanceof SoldOut)return unfulfillable('Not enough tickets remain to fulfil this purchase.');throw err;}
 }
@@ -176,7 +196,8 @@ async function bankAction(users,user,action,body){
   settlement_bank:payout.bankCode,
   bank_code:payout.bankCode,
   account_number:accountNumber,
-  percentage_charge:2
+  percentage_charge:2,
+  primary_contact_email:me.email
  });
  payout.subaccountCode=account.subaccount_code;
  await users.updateOne({_id:user.id},{$set:{payout,updatedAt:new Date()}});
@@ -188,7 +209,7 @@ const MIN_PAID_KOBO=20000;
 // A Paystack subaccount is what lets each payment split straight into the organiser's bank.
 async function subaccountFor(users,organiser){
  const p=organiser.payout;if(p.subaccountCode)return p.subaccountCode;
- const d=await paystack('/subaccount',{business_name:p.accountName,settlement_bank:p.bankCode,bank_code:p.bankCode,account_number:p.accountNumber,percentage_charge:2});
+ const d=await paystack('/subaccount',{business_name:p.accountName,settlement_bank:p.bankCode,bank_code:p.bankCode,account_number:p.accountNumber,percentage_charge:2,primary_contact_email:organiser.email});
  await users.updateOne({_id:organiser._id},{$set:{'payout.subaccountCode':d.subaccount_code}});
  return d.subaccount_code;
 }

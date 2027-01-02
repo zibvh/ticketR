@@ -23,3 +23,9 @@ services:
         sync: false
       - key: PAYSTACK_SECRET_KEY
         sync: false
+      - key: RESEND_API_KEY
+        sync: false
+      - key: TICKETR_FROM_EMAIL
+        sync: false
+      - key: PLATFORM_EMAIL
+        sync: false

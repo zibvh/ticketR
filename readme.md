@@ -29,6 +29,7 @@ ticketR is a Creovah product. The app is served by a Node.js web service on Rend
 - `TICKET_ACCESS_SECRET` — optional long random string for signing private ticket links
 - `RESEND_API_KEY` — optional ticket email delivery
 - `TICKETR_FROM_EMAIL` — optional verified Resend sender address
+- `PLATFORM_EMAIL` — your address for a notice on each paid sale (needs the two above)
 
 `public/js/config.js` still contains the Firebase public project URL/key and Paystack public key. Those are browser-visible by design; never put a service-role key or secret key there.
 

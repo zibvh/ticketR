@@ -8,4 +8,4 @@ export const firebaseConfig = {
   appId: "1:704172066849:web:7941956c5cde252d4cbb60",
   measurementId: "G-FS9DLD5ZER"
 };
-export const PAYSTACK_PUBLIC_KEY = 'pk_test_f41430216ffd1aa2a2ecfa6c0afb1e563de36c52';
+export const PAYSTACK_PUBLIC_KEY = 'pk_test_ee55398637c62f1441a6450320a29c70c243906b';
