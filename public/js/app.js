@@ -1,4 +1,5 @@
 import { auth, db, configured, onAuthStateChanged, signOut, collection, doc, getDoc, getDocs, query, where, orderBy, limit, updateDoc, deleteDoc, ensureProfile, getCurrentProfile, completeOnboarding, createEventRecord, registerFreeTicket, ref, uploadBytes, getDownloadURL, storage } from './firebase.js';
+import { friendly } from './errors.js';
 
 const $ = (s, root = document) => root.querySelector(s);
 const $$ = (s, root = document) => [...root.querySelectorAll(s)];
@@ -25,14 +26,14 @@ async function loadEvents() {
     const user=await authReady;let profile=null;if(user){try{profile=await getCurrentProfile();}catch{}}
     window.__bookmarks=new Set(profile?.bookmarks||[]);window.__isOrganizer=['organizer','admin'].includes(profile?.role);
     renderEventGrid(items);
-  } catch (err) { console.error(err); grid.innerHTML = `<div class="empty-state"><h3>Couldn't load events</h3><p>${escapeHtml(err.message)}</p><p>Check your Firebase Authentication setup and Render environment variables.</p></div>`; }
+  } catch (err) { console.error(err); grid.innerHTML = `<div class="empty-state"><h3>Couldn't load events</h3><p>${escapeHtml(friendly(err,'Check your connection and refresh the page.'))}</p></div>`; }
 }
 function renderEventGrid(items) {
   const grid = $('#events-grid'); if (!grid) return;
   grid.innerHTML = items.length ? items.map(e => eventCard(e.id,e,window.__bookmarks?.has(e.id),window.__isOrganizer)).join('') : '<div class="empty-state"><h3>No events yet</h3><p>When organizers publish events, they will show up here.</p><a class="button" href="sell.html">Create the first event ↗</a></div>';
   const count = $('#event-count'); if (count) count.textContent = `${items.length} ${items.length === 1 ? 'event' : 'events'}`;
   $$('[data-share-event]',grid).forEach(btn=>btn.addEventListener('click',ev=>{ev.preventDefault();ev.stopPropagation();const e=items.find(x=>x.id===btn.dataset.shareEvent);if(e)shareEvent(e.id,e);}));
-  $$('[data-bookmark-event]',grid).forEach(btn=>btn.addEventListener('click',async ev=>{ev.preventDefault();ev.stopPropagation();if(!auth.currentUser){sessionStorage.setItem('ticketR_return',location.href);location.href='login.html';return;}try{const {apiRequest}=await import('./firebase.js');const r=await apiRequest('bookmark-toggle',{eventId:btn.dataset.bookmarkEvent});if(r.bookmarked)window.__bookmarks.add(btn.dataset.bookmarkEvent);else window.__bookmarks.delete(btn.dataset.bookmarkEvent);btn.classList.toggle('is-bookmarked',r.bookmarked);btn.textContent=r.bookmarked?'★ Saved':'☆ Save';btn.setAttribute('aria-pressed',String(r.bookmarked));}catch(err){toast(err.message,'error');}}));
+  $$('[data-bookmark-event]',grid).forEach(btn=>btn.addEventListener('click',async ev=>{ev.preventDefault();ev.stopPropagation();if(!auth.currentUser){sessionStorage.setItem('ticketR_return',location.href);location.href='login.html';return;}try{const {apiRequest}=await import('./firebase.js');const r=await apiRequest('bookmark-toggle',{eventId:btn.dataset.bookmarkEvent});if(r.bookmarked)window.__bookmarks.add(btn.dataset.bookmarkEvent);else window.__bookmarks.delete(btn.dataset.bookmarkEvent);btn.classList.toggle('is-bookmarked',r.bookmarked);btn.textContent=r.bookmarked?'★ Saved':'☆ Save';btn.setAttribute('aria-pressed',String(r.bookmarked));}catch(err){toast(friendly(err),'error');}}));
 }
 
 async function loadEventDetail() {
@@ -60,19 +61,22 @@ async function loadEventDetail() {
     }
     root.innerHTML = `${cover}<div class="detail-layout"><div><p class="eyebrow">${escapeHtml(e.category || 'EVENT')} · ${escapeHtml(e.city || 'NIGERIA')}</p><h1>${escapeHtml(e.title)}</h1><p class="detail-description">${escapeHtml(e.description || 'More event information coming soon.')}</p>${facts}${socialActions}</div><aside class="ticket-box">${organizer?'<p class="eyebrow">ORGANIZER ACCOUNT</p><h2>Ticket purchases unavailable</h2><p class="muted">Organiser accounts can manage events and check in attendees, but cannot purchase tickets.</p><a class="button button-wide" href="dashboard.html">Open dashboard ↗</a>':`<p class="eyebrow">GET IN</p><h2>Choose your ticket</h2><div class="ticket-options">${tiers.map((t,i)=>`<label class="ticket-option ${t.remaining<=0?'sold-out':''}"><input type="radio" name="ticket-type" value="${escapeHtml(t.id)}" ${i===0?'checked':''} ${t.remaining<=0?'disabled':''}><span><strong>${escapeHtml(t.name)}</strong><small>${Number(t.price)===0?'Free':money(t.price)} · ${t.remaining>0?`${t.remaining} left`:'Sold out'}</small></span></label>`).join('')}</div><button class="button button-wide" id="get-ticket" ${tiers.every(t=>t.remaining<=0)?'disabled':''}>Get tickets ↗</button><p class="muted tiny">Going with people? Add each attendee and we'll send every ticket to their own email.</p>`}</aside></div>`;
     $('#share-event-detail')?.addEventListener('click',()=>shareEvent(id,e));
-    $('#bookmark-event-detail')?.addEventListener('click',async btn=>{if(!auth.currentUser){sessionStorage.setItem('ticketR_return',location.href);location.href='login.html';return;}try{const {apiRequest}=await import('./firebase.js');const r=await apiRequest('bookmark-toggle',{eventId:id});btn.currentTarget.textContent=r.bookmarked?'★ Saved':'☆ Save event';}catch(err){toast(err.message,'error');}});
+    $('#bookmark-event-detail')?.addEventListener('click',async btn=>{if(!auth.currentUser){sessionStorage.setItem('ticketR_return',location.href);location.href='login.html';return;}try{const {apiRequest}=await import('./firebase.js');const r=await apiRequest('bookmark-toggle',{eventId:id});btn.currentTarget.textContent=r.bookmarked?'★ Saved':'☆ Save event';}catch(err){toast(friendly(err),'error');}});
     if (organizer) return;
     const btn=$('#get-ticket');btn?.addEventListener('click',()=>{
       const tierId=$('input[name="ticket-type"]:checked')?.value;if(!tierId)return toast('Choose an available ticket type.','error');const tier=tiers.find(t=>t.id===tierId);if(!tier||tier.remaining<=0)return toast('That ticket type is sold out.','error');
-      const old=$('#purchase-modal');if(old)old.remove();const modal=document.createElement('div');modal.id='purchase-modal';modal.className='purchase-overlay';modal.innerHTML=`<section class="purchase-panel"><button class="modal-close" type="button" aria-label="Close">×</button><p class="eyebrow">${escapeHtml(e.title)}</p><h2>Who's coming?</h2><p class="muted small">${escapeHtml(tier.name)} · ${Number(tier.price)===0?'Free':money(tier.price)} each · <strong>${tier.remaining} available</strong></p><div class="purchase-mode"><label><input type="radio" name="purchase-mode" value="self" checked> Buy for myself</label><label><input type="radio" name="purchase-mode" value="others"> Buy for others</label></div><div id="attendee-fields"></div><button type="button" id="add-attendee" class="button-secondary add-attendee">+ Add another person</button><div class="purchase-total"><span id="ticket-count-label">1 ticket</span><strong id="purchase-total">${money(tier.price)}</strong></div><button class="button button-wide" id="confirm-purchase">${Number(tier.price)===0?'Reserve ticket':'Continue to payment'} ↗</button><p class="muted tiny">Each attendee gets a separate ticket and a separate email.</p></section>`;document.body.append(modal);
+      const old=$('#purchase-modal');if(old)old.remove();const modal=document.createElement('div');modal.id='purchase-modal';modal.className='purchase-overlay';modal.innerHTML=`<section class="purchase-panel"><button class="modal-close" type="button" aria-label="Close">×</button><p class="eyebrow">${escapeHtml(e.title)}</p><h2>Who's coming?</h2><p class="muted small">${escapeHtml(tier.name)} · ${Number(tier.price)===0?'Free':money(tier.price)} each · <strong>${tier.remaining} available</strong></p><div class="purchase-mode"><label><input type="radio" name="purchase-mode" value="self" checked> Buy for myself</label><label><input type="radio" name="purchase-mode" value="others"> Buy for others</label></div><div id="attendee-fields"></div><button type="button" id="add-attendee" class="button-secondary add-attendee">+ Add another person</button>${Number(tier.price)>0?'<div class="discount-box"><label>Discount code<input class="field" id="discount-code" maxlength="20" autocomplete="off" autocapitalize="characters" placeholder="Optional"></label><button type="button" class="button button-secondary" id="apply-discount">Apply</button><p class="muted tiny" id="discount-status" role="status"></p></div>':''}<div class="purchase-total"><span id="ticket-count-label">1 ticket</span><strong id="purchase-total">${money(tier.price)}</strong></div><button class="button button-wide" id="confirm-purchase">${Number(tier.price)===0?'Reserve ticket':'Continue to payment'} ↗</button><p class="muted tiny">Each attendee gets a separate ticket and a separate email.</p></section>`;document.body.append(modal);
       const fields=$('#attendee-fields',modal),add=$('#add-attendee',modal),countLabel=$('#ticket-count-label',modal),total=$('#purchase-total',modal),modeInputs=$$('input[name="purchase-mode"]',modal);
-      const update=()=>{const n=$$('.attendee-row',fields).length;countLabel.textContent=`${n} ticket${n===1?'':'s'}`;total.textContent=money(Number(tier.price)*n);add.disabled=n>=tier.remaining;add.textContent=n>=tier.remaining?'Maximum available reached':'+ Add another person';};
+      let discount=null;const update=()=>{const n=$$('.attendee-row',fields).length;countLabel.textContent=`${n} ticket${n===1?'':'s'}`;total.textContent=money(Number(tier.price)*n*(100-(discount?.percent||0))/100);add.disabled=n>=tier.remaining;add.textContent=n>=tier.remaining?'Maximum available reached':'+ Add another person';};
       const switchMode=()=>{const others=$('input[name="purchase-mode"]:checked',modal).value==='others';if(!others){const email=user?.email||'',name=profile?.name||user?.displayName||email.split('@')[0];fields.innerHTML=user?`<div class="attendee-row self-summary"><p class="muted small">Your ticket goes to</p><strong>${escapeHtml(name)}</strong><span class="muted">${escapeHtml(email)}</span><input type="hidden" class="attendee-name" value="${escapeHtml(name)}"><input type="hidden" class="attendee-email" value="${escapeHtml(email)}"></div>`:'<p class="muted">Sign in and your ticket will use your account name and email.</p>';add.classList.add('hidden');}else{fields.innerHTML='<div class="attendee-row"><label>Attendee name<input class="field attendee-name" placeholder="e.g. Zibah" required></label><label>Attendee email<input class="field attendee-email" type="email" placeholder="name@example.com" required></label></div>';add.classList.remove('hidden');}update();};
-      modeInputs.forEach(x=>x.addEventListener('change',switchMode));switchMode();add.addEventListener('click',()=>{const n=$$('.attendee-row',fields).length;if(n>=tier.remaining)return;const row=document.createElement('div');row.className='attendee-row';row.innerHTML='<label>Attendee name<input class="field attendee-name" placeholder="e.g. Zibah" required></label><label>Attendee email<input class="field attendee-email" type="email" placeholder="name@example.com" required></label><button type="button" class="remove-attendee" aria-label="Remove attendee">×</button>';row.querySelector('.remove-attendee').addEventListener('click',()=>{row.remove();update();});fields.append(row);update();});
+      modeInputs.forEach(x=>x.addEventListener('change',switchMode));
+      const codeInput=$('#discount-code',modal),codeStatus=$('#discount-status',modal);
+      codeInput?.addEventListener('input',()=>{if(!discount)return;discount=null;codeStatus.textContent='';update();});
+      $('#apply-discount',modal)?.addEventListener('click',async()=>{const code=codeInput.value.trim();if(!code)return;if(!auth.currentUser){sessionStorage.setItem('ticketR_return',location.href);location.href='login.html';return;}codeStatus.textContent='Checking…';try{const {apiRequest}=await import('./firebase.js');discount=await apiRequest('discount-check',{eventId:id,code});codeInput.value=discount.code;codeStatus.textContent=`${discount.percent}% off applied.`;}catch(err){discount=null;codeStatus.textContent=friendly(err);}update();});switchMode();add.addEventListener('click',()=>{const n=$$('.attendee-row',fields).length;if(n>=tier.remaining)return;const row=document.createElement('div');row.className='attendee-row';row.innerHTML='<label>Attendee name<input class="field attendee-name" placeholder="e.g. Zibah" required></label><label>Attendee email<input class="field attendee-email" type="email" placeholder="name@example.com" required></label><button type="button" class="remove-attendee" aria-label="Remove attendee">×</button>';row.querySelector('.remove-attendee').addEventListener('click',()=>{row.remove();update();});fields.append(row);update();});
       $('.modal-close',modal).addEventListener('click',()=>modal.remove());modal.addEventListener('click',ev=>{if(ev.target===modal)modal.remove();});
-      $('#confirm-purchase',modal).addEventListener('click',async ev=>{const action=ev.currentTarget;const rows=$$('.attendee-row',fields);const attendees=rows.map(row=>({name:$('.attendee-name',row).value.trim(),email:$('.attendee-email',row).value.trim()}));if(attendees.some(x=>!x.name||!/^\S+@\S+\.\S+$/.test(x.email))){toast('Enter a name and valid email for every attendee.','error');return;}if(attendees.length>tier.remaining){toast(`Only ${tier.remaining} tickets remain.`,'error');return;}if(!auth.currentUser){sessionStorage.setItem('ticketR_return',location.href);location.href='login.html';return;}action.disabled=true;action.textContent='Getting your tickets…';try{const {apiRequest}=await import('./firebase.js');if(Number(tier.price)>0){const result=await apiRequest('payment-initialize',{eventId:id,ticketTypeId:tierId,attendees});location.href=result.authorizationUrl;}else{const result=await apiRequest('ticket-free',{eventId:id,ticketTypeId:tierId,attendees});localStorage.setItem('ticketR_issued_tickets',JSON.stringify(result.ticketAccess||result.ticketIds.map(id=>({id}))));sessionStorage.setItem('ticketR_issued_tickets',JSON.stringify(result.ticketAccess||result.ticketIds.map(id=>({id}))));toast(`${result.count} ticket${result.count===1?'':'s'} ready. Email delivery is optional.`);location.href=`ticket.html?id=${encodeURIComponent(result.ticketIds[0])}`;}}catch(err){toast(err.message,'error');action.disabled=false;action.textContent=Number(tier.price)===0?'Reserve ticket':'Continue to payment';}});
+      $('#confirm-purchase',modal).addEventListener('click',async ev=>{const action=ev.currentTarget;const rows=$$('.attendee-row',fields);const attendees=rows.map(row=>({name:$('.attendee-name',row).value.trim(),email:$('.attendee-email',row).value.trim()}));if(attendees.some(x=>!x.name||!/^\S+@\S+\.\S+$/.test(x.email))){toast('Enter a name and valid email for every attendee.','error');return;}if(attendees.length>tier.remaining){toast(`Only ${tier.remaining} tickets remain.`,'error');return;}if(!auth.currentUser){sessionStorage.setItem('ticketR_return',location.href);location.href='login.html';return;}action.disabled=true;action.textContent='Getting your tickets…';try{const {apiRequest}=await import('./firebase.js');if(Number(tier.price)>0){const result=await apiRequest('payment-initialize',{eventId:id,ticketTypeId:tierId,attendees,discountCode:$('#discount-code',modal)?.value.trim()||undefined});location.href=result.authorizationUrl;}else{const result=await apiRequest('ticket-free',{eventId:id,ticketTypeId:tierId,attendees});localStorage.setItem('ticketR_issued_tickets',JSON.stringify(result.ticketAccess||result.ticketIds.map(id=>({id}))));sessionStorage.setItem('ticketR_issued_tickets',JSON.stringify(result.ticketAccess||result.ticketIds.map(id=>({id}))));toast(`${result.count} ticket${result.count===1?'':'s'} ready. Email delivery is optional.`);location.href=`ticket.html?id=${encodeURIComponent(result.ticketIds[0])}`;}}catch(err){toast(friendly(err),'error');action.disabled=false;action.textContent=Number(tier.price)===0?'Reserve ticket':'Continue to payment';}});
     });
-  } catch (err) { root.innerHTML = `<div class="empty-state"><h2>Event unavailable</h2><p>${escapeHtml(err.message)}</p><a href="events.html">Browse events</a></div>`; }
+  } catch (err) { root.innerHTML = `<div class="empty-state"><h2>Event unavailable</h2><p>${escapeHtml(friendly(err))}</p><a href="events.html">Browse events</a></div>`; }
 }
 
 async function loadDashboard() {
@@ -143,8 +147,8 @@ async function loadDashboard() {
         `}
       </section>
     </div>`;
-    if(!organizer&&profile.bookmarks?.length){const grid=$('#bookmarked-events-grid');const saved=[];for(const id of profile.bookmarks.slice(-40)){try{const snap=await getDoc(doc(db,'events',id));if(snap.exists()&&snap.data().status==='published')saved.push({id,...snap.data()});}catch{}}if(grid){grid.innerHTML=saved.length?saved.map(e=>eventCard(e.id,e,true,false)).join(''):'<p class="muted">No saved events yet.</p>';$$('[data-share-event]',grid).forEach(btn=>btn.addEventListener('click',()=>{const e=saved.find(x=>x.id===btn.dataset.shareEvent);if(e)shareEvent(e.id,e);}));$$('[data-bookmark-event]',grid).forEach(btn=>btn.addEventListener('click',async()=>{try{const {apiRequest}=await import('./firebase.js');await apiRequest('bookmark-toggle',{eventId:btn.dataset.bookmarkEvent});btn.closest('.event-card')?.remove();}catch(err){toast(err.message,'error');}}));}}
-  } catch(err){root.innerHTML=`<div class="empty-state"><h2>Dashboard unavailable</h2><p>${escapeHtml(err.message)}</p></div>`;}
+    if(!organizer&&profile.bookmarks?.length){const grid=$('#bookmarked-events-grid');const saved=[];for(const id of profile.bookmarks.slice(-40)){try{const snap=await getDoc(doc(db,'events',id));if(snap.exists()&&snap.data().status==='published')saved.push({id,...snap.data()});}catch{}}if(grid){grid.innerHTML=saved.length?saved.map(e=>eventCard(e.id,e,true,false)).join(''):'<p class="muted">No saved events yet.</p>';$$('[data-share-event]',grid).forEach(btn=>btn.addEventListener('click',()=>{const e=saved.find(x=>x.id===btn.dataset.shareEvent);if(e)shareEvent(e.id,e);}));$$('[data-bookmark-event]',grid).forEach(btn=>btn.addEventListener('click',async()=>{try{const {apiRequest}=await import('./firebase.js');await apiRequest('bookmark-toggle',{eventId:btn.dataset.bookmarkEvent});btn.closest('.event-card')?.remove();}catch(err){toast(friendly(err),'error');}}));}}
+  } catch(err){root.innerHTML=`<div class="empty-state"><h2>Dashboard unavailable</h2><p>${escapeHtml(friendly(err))}</p></div>`;}
 }
 
 async function loadTicket() {
@@ -187,7 +191,7 @@ async function loadTicket() {
       if(!blob)throw new Error('Could not create ticket image.');
       return {blob,name:`ticketR-${String(t.eventTitle).toLowerCase().replace(/[^a-z0-9]+/g,'-')}-${record.ref.id.slice(-6)}.png`};
     };
-    $$('[data-download-ticket]',root).forEach(btn=>btn.addEventListener('click',async()=>{try{const {blob,name}=await downloadPng(Number(btn.dataset.downloadTicket));const url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(url),1500);}catch(err){toast(err.message,'error');}}));
+    $$('[data-download-ticket]',root).forEach(btn=>btn.addEventListener('click',async()=>{try{const {blob,name}=await downloadPng(Number(btn.dataset.downloadTicket));const url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(url),1500);}catch(err){toast(friendly(err),'error');}}));
     $$('[data-share-ticket]',root).forEach(btn=>btn.addEventListener('click',async()=>{const index=Number(btn.dataset.shareTicket),record=records[index],t=record.data.ticket,url=makeUrl(record.ref);try{if(navigator.share)await navigator.share({title:`Ticket for ${t.eventTitle}`,text:`${t.ownerName}'s ticket for ${t.eventTitle}.`,url});else{await navigator.clipboard.writeText(url);toast('Private ticket link copied.');}}catch(err){if(err.name!=='AbortError')toast('Could not open sharing options.','error');}}));
     $('#share-ticket-collection')?.addEventListener('click',async()=>{const urls=records.map(({ref,data})=>`${data.ticket.ownerName}: ${makeUrl(ref)}`).join('\n');try{await navigator.clipboard.writeText(urls);toast('All private ticket links copied. Share each with its attendee.');}catch{toast('Use the share button on each ticket.','error');}});
     $('#download-all-tickets')?.addEventListener('click',async btnEvent=>{
@@ -197,7 +201,7 @@ async function loadTicket() {
         const zip=new window.JSZip();
         for(let i=0;i<records.length;i++){const {blob,name}=await downloadPng(i);zip.file(name,blob);}
         const blob=await zip.generateAsync({type:'blob'}),url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download=`ticketR-${records.length}-tickets.zip`;a.click();setTimeout(()=>URL.revokeObjectURL(url),2000);
-      }catch(err){toast(err.message,'error');}finally{button.disabled=false;button.textContent='Download all as ZIP ↓';}
+      }catch(err){toast(friendly(err),'error');}finally{button.disabled=false;button.textContent='Download all as ZIP ↓';}
     });
     // Re-check status so a used ticket shows as inactive, without rebuilding the page.
     const refresh=async()=>{
@@ -214,7 +218,7 @@ async function loadTicket() {
     const savedScroll=sessionStorage.getItem(scrollKey);
     if(savedScroll!==null){requestAnimationFrame(()=>window.scrollTo(0,Number(savedScroll)||0));sessionStorage.removeItem(scrollKey);}
     window.addEventListener('pagehide',()=>sessionStorage.setItem(scrollKey,String(window.scrollY)),{once:true});
-  }catch(err){root.innerHTML=`<div class="empty-state"><h2>Ticket unavailable</h2><p>${escapeHtml(err.message)}</p><a href="dashboard.html">Back to my tickets</a></div>`;}
+  }catch(err){root.innerHTML=`<div class="empty-state"><h2>Ticket unavailable</h2><p>${escapeHtml(friendly(err))}</p><a href="dashboard.html">Back to my tickets</a></div>`;}
 }
 
 async function handleAuth() {
@@ -229,13 +233,22 @@ async function handleAuth() {
     button.textContent = 'Please wait…';
     const email = $('#email', form).value.trim();
     const password = $('#password', form).value;
+    if (mode === 'signup' && password !== $('#confirm-password', form).value) {
+      toast('Those passwords don’t match.', 'error');
+      button.disabled = false;
+      button.textContent = 'Create account';
+      return;
+    }
     try {
       let user;
       if (mode === 'signup') {
         const name = $('#name', form).value.trim();
         const result = await (await import('./firebase.js')).createUserWithEmailAndPassword(auth, email, password, name);
         if (result.needsConfirmation) {
-          form.innerHTML = `<div class="notice"><strong>Check your email.</strong><p>We sent a confirmation link to ${escapeHtml(email)}. Open it to finish setting up. Already have an account? <a href="login.html">Sign in</a>.</p></div>`;
+          form.innerHTML = result.sent
+            ? `<div class="notice"><strong>Check your email.</strong><p>We sent a confirmation link to ${escapeHtml(email)}. Click it, then <a href="login.html">sign in</a>. Check spam too.</p></div>`
+            : `<div class="notice"><strong>Account created.</strong><p>We couldn't send the confirmation email just now. <a href="login.html">Sign in</a> and we'll send it again.</p></div>`;
+          $('#google-signin')?.remove(); $('.auth-divider')?.remove();
           return;
         }
         location.href = 'onboarding.html';
@@ -252,10 +265,20 @@ async function handleAuth() {
       if (returnTo) sessionStorage.removeItem('ticketR_return');
       location.href = returnTo || 'dashboard.html';
     } catch (err) {
-      toast(err.message, 'error');
+      toast(friendly(err), 'error');
       button.disabled = false;
       button.textContent = mode === 'signup' ? 'Create account' : 'Sign in';
     }
+  });
+
+  $('#forgot-password')?.addEventListener('click', async () => {
+    const email = $('#email', form).value.trim();
+    if (!email) { toast('Type your email address first.', 'error'); return; }
+    try {
+      const { resetPassword } = await import('./firebase.js');
+      await resetPassword(email);
+      toast('If that email has an account, a reset link is on its way.');
+    } catch (err) { toast(friendly(err), 'error'); }
   });
 
   const googleButton = $('#google-signin');
@@ -268,14 +291,7 @@ async function handleAuth() {
       await signInWithPopup();
     } catch (err) {
       console.error('Google sign-in failed:', err);
-      let message = err.message || 'Google sign-in failed.';
-      if (err.code === 'auth/unauthorized-domain') {
-        message = 'Add this website to Firebase Authentication → Settings → Authorized domains.';
-      } else if (err.code === 'auth/popup-closed-by-user') {
-        message = 'Google sign-in was closed before it finished.';
-      } else if (err.code === 'auth/popup-blocked') {
-        message = 'Your browser blocked the Google sign-in popup. Allow popups and try again.';
-      }
+      const message = friendly(err, 'Google sign-in didn’t work. Please try again.');
       toast(message, 'error');
       googleButton.disabled = false;
       googleButton.innerHTML = '<img class="google-mark" src="https://www.gstatic.com/firebasejs/ui/2.0.0/images/auth/google.svg" alt="" width="20" height="20"> Continue with Google';
@@ -315,7 +331,7 @@ async function handleOnboarding() {
       location.href = role === 'organizer' ? 'earnings.html?onboarding=1' : 'dashboard.html';
     } catch (err) {
       console.error('Onboarding failed:', err);
-      toast(err.message || 'Could not finish setting up your account.', 'error');
+      toast(friendly(err, 'Could not finish setting up your account.'), 'error');
       button.disabled = false;
       button.textContent = 'Complete setup ↗';
     }
@@ -353,26 +369,26 @@ async function loadProfile() {
         const navName = $('.account-identity strong');
         if (navName) navName.textContent = name;
       } catch (err) {
-        message.textContent = err.message || 'Could not save your profile.';
+        message.textContent = friendly(err, 'Could not save your profile.');
         toast(message.textContent, 'error');
       } finally { button.disabled = false; button.textContent = 'Save changes ↗'; }
     });
-  } catch (err) { message.textContent = err.message || 'Could not load your profile.'; }
+  } catch (err) { message.textContent = friendly(err, 'Could not load your profile.'); }
 }
 
 async function handleCreateEvent() {
   const form=$('#event-form');if(!form||!requireFirebase())return;const user=await authReady;if(!user){location.href='login.html';return;}
   const profile=await getCurrentProfile();if(!['organizer','admin'].includes(profile?.role)){$('#organizer-gate')?.classList.remove('hidden');form.classList.add('hidden');return;}
   let draftId=new URLSearchParams(location.search).get('draft')||'';
-  if(draftId){try{const snap=await getDoc(doc(db,'events',draftId));if(!snap.exists()||snap.data().organizerUid!==user.uid||snap.data().status!=='draft')throw new Error('Draft not found.');const e=snap.data();for(const k of ['title','category','date','time','city','venue','description'])if(form.elements[k])form.elements[k].value=e[k]||'';form.elements.posterUrl.value=e.posterUrl||'';form.elements.bannerUrl.value=e.bannerUrl||'';$('#ticket-tiers').innerHTML=(e.ticketTypes||[]).map(t=>`<div class="ticket-tier"><input class="field tier-name" value="${escapeHtml(t.name)}" placeholder="Ticket name" required><input class="field tier-price" type="number" min="0" value="${Number(t.price)}" placeholder="Price (NGN)" required><input class="field tier-quantity" type="number" min="1" value="${Number(t.quantity)}" placeholder="Quantity" required><button type="button" class="remove-tier" aria-label="Remove ticket type">×</button></div>`).join('');}catch(err){toast(err.message,'error');draftId='';}}
+  if(draftId){try{const snap=await getDoc(doc(db,'events',draftId));if(!snap.exists()||snap.data().organizerUid!==user.uid||snap.data().status!=='draft')throw new Error('Draft not found.');const e=snap.data();for(const k of ['title','category','date','time','city','venue','description'])if(form.elements[k])form.elements[k].value=e[k]||'';form.elements.posterUrl.value=e.posterUrl||'';form.elements.bannerUrl.value=e.bannerUrl||'';$('#ticket-tiers').innerHTML=(e.ticketTypes||[]).map(t=>`<div class="ticket-tier"><input class="field tier-name" value="${escapeHtml(t.name)}" placeholder="Ticket name" required><input class="field tier-price" type="number" min="0" value="${Number(t.price)}" placeholder="Price (NGN)" required><input class="field tier-quantity" type="number" min="1" value="${Number(t.quantity)}" placeholder="Quantity" required><button type="button" class="remove-tier" aria-label="Remove ticket type">×</button></div>`).join('');}catch(err){toast(friendly(err),'error');draftId='';}}
   const collect=()=>{const tiers=$$('.ticket-tier',form).map((row,i)=>({id:`tier-${i+1}`,name:$('.tier-name',row).value.trim(),price:Number($('.tier-price',row).value),quantity:Number($('.tier-quantity',row).value)})).filter(t=>t.name&&t.quantity>0);const fields=Object.fromEntries(['title','category','date','time','venue','city','description'].map(k=>[k,form.elements[k].value.trim()]));return {...fields,capacity:tiers.reduce((n,t)=>n+t.quantity,0),ticketTypes:tiers,posterUrl:form.elements.posterUrl.value,bannerUrl:form.elements.bannerUrl.value};};
-  const saveDraft=$('#save-event-draft');saveDraft?.addEventListener('click',async()=>{const data=collect();if(!data.title||!data.date||!data.ticketTypes.length){toast('Add an event name, date and at least one valid ticket type before saving.','error');return;}saveDraft.disabled=true;saveDraft.textContent='Saving…';try{const result=await createEventRecord(data,form.elements.poster.files[0],form.elements.banner.files[0],{draft:true,eventId:draftId||undefined});draftId=result.id;form.elements.posterUrl.value=result.posterUrl;form.elements.bannerUrl.value=result.bannerUrl;form.elements.poster.value='';form.elements.banner.value='';history.replaceState({},'',`sell.html?draft=${encodeURIComponent(draftId)}`);toast('Draft saved. You can come back to it anytime.');}catch(err){toast(err.message,'error');}finally{saveDraft.disabled=false;saveDraft.textContent='Save draft';}});
-  form.addEventListener('submit',async ev=>{ev.preventDefault();const btn=$('button[type="submit"]',form);const data=collect();if(!data.ticketTypes.length){toast('Add at least one valid ticket type.','error');return;}btn.disabled=true;btn.textContent='Publishing…';try{if(draftId){const saved=await createEventRecord(data,form.elements.poster.files[0],form.elements.banner.files[0],{draft:true,eventId:draftId});form.elements.posterUrl.value=saved.posterUrl;form.elements.bannerUrl.value=saved.bannerUrl;const result=await createEventRecord(data,null,null,{publishDraft:true,eventId:draftId});location.href=`event.html?id=${result.id||draftId}`;}else{const result=await createEventRecord(data,form.elements.poster.files[0],form.elements.banner.files[0]);location.href=`event.html?id=${result.id}`;}}catch(err){toast(err.message,'error');btn.disabled=false;btn.textContent='Publish event ↗';}});
+  const saveDraft=$('#save-event-draft');saveDraft?.addEventListener('click',async()=>{const data=collect();if(!data.title||!data.date||!data.ticketTypes.length){toast('Add an event name, date and at least one valid ticket type before saving.','error');return;}saveDraft.disabled=true;saveDraft.textContent='Saving…';try{const result=await createEventRecord(data,form.elements.poster.files[0],form.elements.banner.files[0],{draft:true,eventId:draftId||undefined});draftId=result.id;form.elements.posterUrl.value=result.posterUrl;form.elements.bannerUrl.value=result.bannerUrl;form.elements.poster.value='';form.elements.banner.value='';history.replaceState({},'',`sell.html?draft=${encodeURIComponent(draftId)}`);toast('Draft saved. You can come back to it anytime.');}catch(err){toast(friendly(err),'error');}finally{saveDraft.disabled=false;saveDraft.textContent='Save draft';}});
+  form.addEventListener('submit',async ev=>{ev.preventDefault();const btn=$('button[type="submit"]',form);const data=collect();if(!data.ticketTypes.length){toast('Add at least one valid ticket type.','error');return;}btn.disabled=true;btn.textContent='Publishing…';try{if(draftId){const saved=await createEventRecord(data,form.elements.poster.files[0],form.elements.banner.files[0],{draft:true,eventId:draftId});form.elements.posterUrl.value=saved.posterUrl;form.elements.bannerUrl.value=saved.bannerUrl;const result=await createEventRecord(data,null,null,{publishDraft:true,eventId:draftId});location.href=`event.html?id=${result.id||draftId}`;}else{const result=await createEventRecord(data,form.elements.poster.files[0],form.elements.banner.files[0]);location.href=`event.html?id=${result.id}`;}}catch(err){toast(friendly(err),'error');btn.disabled=false;btn.textContent='Publish event ↗';}});
   $('#add-tier')?.addEventListener('click',()=>{const list=$('#ticket-tiers'),row=document.createElement('div');row.className='ticket-tier';row.innerHTML='<input class="field tier-name" placeholder="Ticket name" required><input class="field tier-price" type="number" min="0" placeholder="Price (NGN)" required><input class="field tier-quantity" type="number" min="1" placeholder="Quantity" required><button type="button" class="remove-tier" aria-label="Remove ticket type">×</button>';list.append(row);row.querySelector('.remove-tier').addEventListener('click',()=>row.remove());});
   form.addEventListener('click',ev=>{if(ev.target.closest('.remove-tier'))ev.target.closest('.remove-tier').parentElement.remove();});
 }
 
-async function loadManageEvent(){const form=$('#manage-event-form');if(!form||!requireFirebase())return;const user=await authReady;if(!user){location.href='login.html';return;}const profile=await getCurrentProfile();if(!['organizer','admin'].includes(profile?.role)){location.href='dashboard.html';return;}const id=new URLSearchParams(location.search).get('id');try{const snap=await getDoc(doc(db,'events',id));if(!snap.exists()||snap.data().organizerUid!==user.uid)throw new Error('Event not found or you do not have access.');const e=snap.data();const editUsage=$('#event-edit-usage');if(editUsage)editUsage.textContent=`${Math.max(0,3-Number(e.editCount||0))} of 3 edits remaining.`;for(const key of ['title','category','date','time','city','venue','description'])if(form.elements[key])form.elements[key].value=e[key]||'';form.addEventListener('submit',async ev=>{ev.preventDefault();const btn=$('button[type="submit"]',form);btn.disabled=true;try{const data=Object.fromEntries(['title','category','date','time','city','venue','description'].map(k=>[k,form.elements[k].value.trim()]));const {apiRequest}=await import('./firebase.js');await apiRequest('event-update',{eventId:id,data});toast('Event updated.');location.href='dashboard.html';}catch(err){toast(err.message,'error');btn.disabled=false;}});}catch(err){form.innerHTML=`<div class="empty-state"><h2>Cannot manage event</h2><p>${escapeHtml(err.message)}</p><a href="dashboard.html">Back to dashboard</a></div>`;}}
+async function loadManageEvent(){const form=$('#manage-event-form');if(!form||!requireFirebase())return;const user=await authReady;if(!user){location.href='login.html';return;}const profile=await getCurrentProfile();if(!['organizer','admin'].includes(profile?.role)){location.href='dashboard.html';return;}const id=new URLSearchParams(location.search).get('id');try{const snap=await getDoc(doc(db,'events',id));if(!snap.exists()||snap.data().organizerUid!==user.uid)throw new Error('Event not found or you do not have access.');const e=snap.data();const editUsage=$('#event-edit-usage');if(editUsage)editUsage.textContent=`${Math.max(0,3-Number(e.editCount||0))} of 3 edits remaining.`;for(const key of ['title','category','date','time','city','venue','description'])if(form.elements[key])form.elements[key].value=e[key]||'';form.addEventListener('submit',async ev=>{ev.preventDefault();const btn=$('button[type="submit"]',form);btn.disabled=true;try{const data=Object.fromEntries(['title','category','date','time','city','venue','description'].map(k=>[k,form.elements[k].value.trim()]));const {apiRequest}=await import('./firebase.js');await apiRequest('event-update',{eventId:id,data});toast('Event updated.');location.href='dashboard.html';}catch(err){toast(friendly(err),'error');btn.disabled=false;}});}catch(err){form.innerHTML=`<div class="empty-state"><h2>Cannot manage event</h2><p>${escapeHtml(friendly(err))}</p><a href="dashboard.html">Back to dashboard</a></div>`;}}
 
 async function handleCheckin() {
   const form = $('#checkin-form'); if (!form || !requireFirebase()) return;
@@ -386,7 +402,7 @@ async function handleCheckin() {
       const { apiRequest } = await import('./firebase.js');
       const checked = await apiRequest('ticket-checkin', { code });
       result.innerHTML = `<p class="success-text">✓ Entry approved — ${escapeHtml(checked.attendee || 'Attendee')}</p>`;
-    } catch (err) { result.innerHTML = `<p class="error-text">${escapeHtml(err.message)}</p>`; }
+    } catch (err) { result.innerHTML = `<p class="error-text">${escapeHtml(friendly(err))}</p>`; }
     finally { busy = false; }
   });
 }
@@ -416,7 +432,7 @@ onAuthStateChanged(auth, async user => {
   $$('[data-action="logout"]').forEach(el => {
     if (el.dataset.logoutBound) return;
     el.dataset.logoutBound = 'true';
-    el.addEventListener('click', async ev => { ev.preventDefault(); try { await signOut(auth); location.href = '../index.html'; } catch (err) { toast(err.message || 'Could not sign out.', 'error'); } });
+    el.addEventListener('click', async ev => { ev.preventDefault(); try { await signOut(auth); location.href = '../index.html'; } catch (err) { toast(friendly(err, 'Could not sign out.'), 'error'); } });
   });
 });
 

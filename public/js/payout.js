@@ -1,4 +1,5 @@
 import { auth, onAuthStateChanged, apiRequest } from './firebase.js';
+import { friendly } from './errors.js';
 import { getPredictedBanks as getLocalPredictionFallback } from './nuban-prediction.js';
 
 const $ = s => document.querySelector(s);
@@ -159,7 +160,7 @@ async function lookupLocally() {
     if (mine !== latest) return;
     showCandidates(supportedPredictions);
   } catch (error) {
-    if (mine === latest) status.textContent = error.message || 'We couldn’t check that account number.';
+    if (mine === latest) status.textContent = friendly(error, 'We couldn’t check that account number.');
   }
 }
 
@@ -190,7 +191,7 @@ verifyButton.addEventListener('click', async () => {
     });
   } catch (error) {
     verified = null;
-    status.textContent = error.message || 'Paystack couldn’t verify this account. Check the bank and number.';
+    status.textContent = friendly(error, 'Paystack couldn’t verify this account. Check the bank and number.');
     confirmButton.classList.add('hidden');
   } finally {
     verifyButton.disabled = false;
@@ -234,7 +235,7 @@ $('#payout-form').addEventListener('submit', async event => {
       setTimeout(() => location.replace('dashboard.html'), 900);
     }
   } catch (error) {
-    status.textContent = error.message || 'We couldn’t save this bank account.';
+    status.textContent = friendly(error, 'We couldn’t save this bank account.');
   } finally {
     confirmButton.disabled = false;
   }
@@ -271,7 +272,7 @@ onAuthStateChanged(auth, async user => {
 
     status.textContent = 'Enter your 10-digit account number. ticketR will predict the possible banks as you type.';
   } catch (error) {
-    status.textContent = error.message || 'We couldn’t load the supported banks. Please refresh and try again.';
+    status.textContent = friendly(error, 'We couldn’t load the supported banks. Please refresh and try again.');
     input.disabled = true;
   }
 });

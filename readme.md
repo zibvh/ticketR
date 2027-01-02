@@ -116,3 +116,11 @@ package in the browser and filters its predictions to Paystack-supported banks.
 A bundled browser adapter of the same upstream algorithm is used if the package CDN
 is unavailable. Paystack remains responsible for account-name resolution and
 organiser subaccount creation. No NUBAPI token is used.
+
+## Server layout
+- `server/api.mjs` — checks who is calling, then passes the request on
+- `payments` (checkout, webhook, fees), `discounts`, `events`, `admissions` (tickets, check-in, earnings), `account`, `bank`, `admin`, `data`
+- `core` (database, Paystack, shared helpers), `indexes`, `mail`, `tickets`
+
+## Discount codes
+Organisers add codes on the manage event page: 1–90% off, lasting 2 to 60 days. The discount is taken off before ticketR's fee.

@@ -236,3 +236,25 @@ body.admin-page{background:#fff;color:#1a1a1a;font:14px/1.45 system-ui,-apple-sy
 .account-metric.metric-money strong{font-size:clamp(2rem,3.4vw,3rem);overflow-wrap:anywhere;letter-spacing:-.04em}
 .account-event-info .event-earned{display:block;margin-top:6px;font-size:.85rem;color:var(--muted)}
 .event-earned b{color:var(--green);font-size:1rem}
+
+.price-table table{width:100%;border-collapse:collapse;margin:14px 0 22px;font-variant-numeric:tabular-nums}.price-table th,.price-table td{text-align:right;padding:10px 4px;border-bottom:1px solid var(--line);font-size:.9rem}.price-table th:first-child,.price-table td:first-child{text-align:left}
+
+/* Expandable pricing card */
+.price-more summary{display:flex;align-items:center;justify-content:space-between;gap:12px;cursor:pointer;list-style:none}
+.price-more summary::-webkit-details-marker{display:none}
+.price-more summary h2{margin:0}
+.price-toggle{flex:0 0 40px;height:40px;display:grid;place-items:center;border:1px solid var(--line);font-size:1.4rem}
+.price-toggle::before{content:"+"}
+.price-more[open] .price-toggle::before{content:"−"}
+.price-more[open] summary{margin-bottom:12px}
+
+/* Discount codes */
+.discounts{margin-top:40px;padding-top:24px;border-top:1px solid var(--line);max-width:520px}
+.discounts h2{font-size:1.9rem;margin:0 0 8px}
+#discount-list{list-style:none;padding:0;margin:20px 0 0}
+#discount-list li{display:flex;justify-content:space-between;align-items:center;gap:12px;background:var(--surface);border:1px solid var(--line);padding:12px 14px;margin-bottom:8px}
+#discount-list li span{display:grid;gap:3px;overflow-wrap:anywhere}
+.discount-box{display:grid;grid-template-columns:1fr auto;gap:8px;align-items:end;margin-top:14px}
+.discount-box label{display:grid;gap:6px;min-width:0}
+.discount-box .button{margin:0}
+.discount-box p{grid-column:1/-1;margin:0}

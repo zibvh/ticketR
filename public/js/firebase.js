@@ -4,29 +4,84 @@ import {
   createUserWithEmailAndPassword as firebaseCreateUser,
   signInWithEmailAndPassword as firebaseSignIn,
   signInWithPopup as firebasePopup, GoogleAuthProvider,
+  sendEmailVerification, sendPasswordResetEmail, EmailAuthProvider, reauthenticateWithCredential, updatePassword,
   signOut as firebaseSignOut, updateProfile as firebaseUpdateProfile
 } from 'https://www.gstatic.com/firebasejs/11.10.0/firebase-auth.js';
 import { firebaseConfig } from './config.js';
+import { friendly } from './errors.js';
 const app = getApps().length ? getApps()[0] : initializeApp(firebaseConfig);
 export const auth = getAuth(app);
 export const configured = !!firebaseConfig.apiKey && !!firebaseConfig.projectId;
 export const db = {};
-export const onAuthStateChanged = (_auth, callback) => firebaseOnAuthStateChanged(auth, callback);
+// Email and password accounts count as signed in only after the link in the email is clicked.
+const unverified = user => !!user && !user.emailVerified && user.providerData.every(p => p.providerId === 'password');
+let busy = false;
+export const onAuthStateChanged = (_auth, callback) => firebaseOnAuthStateChanged(auth, user => {
+  if (!unverified(user)) return callback(user);
+  if (!busy) firebaseSignOut(auth);
+  callback(null);
+});
+// Rethrow with wording people can read, keeping the code.
+async function readable(task) {
+  try { return await task(); }
+  catch (error) {
+    console.error(error);
+    if (error.code === 'auth/unverified') throw error;
+    throw Object.assign(new Error(friendly(error)), { code: error.code });
+  }
+}
+async function sendConfirmation(user) {
+  try { await sendEmailVerification(user, { url: `${location.origin}/html/login.html` }); }
+  catch (error) {
+    if (!String(error.code).includes('continue-uri')) throw error;
+    await sendEmailVerification(user); // this domain is not in Firebase's authorised list
+  }
+}
 export async function createUserWithEmailAndPassword(_auth, email, password, name) {
-  const credential = await firebaseCreateUser(auth, email, password);
-  if (name) await firebaseUpdateProfile(credential.user, { displayName: name });
-  return { user: credential.user, needsConfirmation: false };
+  busy = true;
+  try {
+    return await readable(async () => {
+      const { user } = await firebaseCreateUser(auth, email, password);
+      if (name) await firebaseUpdateProfile(user, { displayName: name });
+      let sent = true;
+      try { await sendConfirmation(user); } catch (error) { console.error(error); sent = false; }
+      await firebaseSignOut(auth);
+      return { user, needsConfirmation: true, sent };
+    });
+  } finally { busy = false; }
 }
 export async function signInWithEmailAndPassword(_auth, email, password) {
-  const credential = await firebaseSignIn(auth, email, password);
-  return { user: credential.user };
+  busy = true;
+  try {
+    return await readable(async () => {
+      const { user } = await firebaseSignIn(auth, email, password);
+      if (unverified(user)) {
+        let note = 'Confirm your email first. We just sent you a new link.';
+        try { await sendConfirmation(user); } catch { note = 'Confirm your email first. Check your inbox and spam for our link.'; }
+        await firebaseSignOut(auth);
+        throw Object.assign(new Error(note), { code: 'auth/unverified' });
+      }
+      return { user };
+    });
+  } finally { busy = false; }
 }
+export const resetPassword = email => readable(() => sendPasswordResetEmail(auth, email));
+export const hasPassword = user => !!user?.providerData.some(p => p.providerId === 'password');
+export const changePassword = (current, next) => readable(async () => {
+  const user = auth.currentUser;
+  try { await reauthenticateWithCredential(user, EmailAuthProvider.credential(user.email, current)); }
+  catch (error) {
+    if (/invalid-credential|wrong-password|invalid-login/.test(error.code)) throw new Error('Your current password is wrong.');
+    throw error;
+  }
+  await updatePassword(user, next);
+});
 export async function signOut() { await firebaseSignOut(auth); }
 export async function updateProfile(user, patch) { await firebaseUpdateProfile(user, patch); return user; }
 export async function signInWithPopup(options = {}) {
   const provider = new GoogleAuthProvider();
   provider.setCustomParameters({ prompt: 'select_account' });
-  const credential = await firebasePopup(auth, provider);
+  const credential = await readable(() => firebasePopup(auth, provider));
   const profile = await getExistingProfile();
   if (options.admin) {
     if (profile?.role !== 'admin') { await signOut(); throw new Error('This sign-in is for admins only.'); }
@@ -40,7 +95,7 @@ export async function signInWithPopup(options = {}) {
 }
 async function api(action, payload = {}) {
   const user = auth.currentUser;
-  const token = user ? await user.getIdToken() : null;
+  const token = user && !unverified(user) ? await user.getIdToken() : null;
   const controller = new AbortController();
   const timeout = setTimeout(() => controller.abort(), 25000);
   let response;
@@ -58,7 +113,7 @@ async function api(action, payload = {}) {
   try { result = await response.json(); }
   catch { throw new Error('ticketR returned an unreadable response. Please try again.'); }
   if (!response.ok && ['suspended', 'blocked', 'removed'].includes(result.code)) accountNotice(result);
-  if (!response.ok) throw new Error(result.error || 'Request failed.');
+  if (!response.ok) throw new Error(friendly(new Error(result.error || '')));
   return result.data;
 }
 function accountNotice({ code, error }) {
@@ -91,7 +146,7 @@ export async function createEventRecord(data, posterFile, bannerFile, options = 
     const form = new FormData(); form.append('file', file); form.append('api_key', signed.apiKey);
     form.append('timestamp', signed.timestamp); form.append('signature', signed.signature); form.append('folder', signed.folder);
     const response = await fetch(`https://api.cloudinary.com/v1_1/${signed.cloudName}/image/upload`, { method: 'POST', body: form });
-    const result = await response.json(); if (!response.ok) throw new Error(result.error?.message || 'Image upload failed.');
+    const result = await response.json(); if (!response.ok) throw new Error('That image didn’t upload. Try a JPG or PNG under 8MB.');
     return result.secure_url;
   };
   const [posterUrl, bannerUrl] = await Promise.all([uploadImage(posterFile), uploadImage(bannerFile)]);

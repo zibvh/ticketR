@@ -9,7 +9,7 @@
   "scripts": {
     "start": "node server.mjs",
     "dev": "node --watch server.mjs",
-    "build": "node --check server.mjs && node --check server/api.mjs"
+    "build": "node --check server.mjs && for f in server/*.mjs; do node --check $f || exit 1; done"
   },
   "dependencies": {
     "cloudinary": "^2.5.1",

@@ -31,9 +31,10 @@
       <h1>Finishing up.</h1>
       <p class="lead" id="auth-status">Verifying your account…</p>
     </div>
-  </main><footer class="app-footer shell"><span class="brand-credit">A <strong>Creovah</strong> product</span></footer>
+  </main><footer class="app-footer shell"><span class="brand-credit">A <strong>Creovah</strong> product</span><a href="mailto:useticketr@gmail.com">useticketr@gmail.com</a></footer>
   <script type="module">
     import { auth, onAuthStateChanged, getExistingProfile, turnAwayAdmin, signOut } from '../js/firebase.js';
+import { friendly } from '../js/errors.js';
 
     const status = document.querySelector('#auth-status');
     try {
@@ -65,7 +66,7 @@
       }
     } catch (error) {
       console.error('Google OAuth callback failed:', error);
-      status.textContent = error.message || 'Could not finish signing in. Please try again.';
+      status.textContent = friendly(error, 'Could not finish signing in. Please try again.');
       const link = document.createElement('a');
       link.href = 'login.html';
       link.className = 'button';
